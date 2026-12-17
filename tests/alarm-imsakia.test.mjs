@@ -61,5 +61,5 @@ test('imsakia UI: table, year selector, print/download/share, print CSS, sw v6',
   assert.ok(app.includes('renderImsakia') && app.includes('window.print()')
     && app.includes('navigator.share'));
   assert.ok(css.includes('@media print') && css.includes('#imsakiaCard'));
-  assert.ok(sw.includes('siraj-prayer-v6'));
+  assert.ok(sw.includes('siraj-prayer-v8'));
 });

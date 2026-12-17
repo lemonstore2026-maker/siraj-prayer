@@ -52,7 +52,7 @@ test('mushaf tab + install flow wiring, manifest complete', () => {
   assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'maskable'));
   assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('siraj-prayer-v6') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
+  assert.ok(sw.includes('siraj-prayer-v8') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
 });
 
 test('mushaf immersive full-screen reader wiring', () => {
@@ -65,4 +65,21 @@ test('mushaf immersive full-screen reader wiring', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   for (const s of ['enterMushaf','toggleMushafTools','requestFullscreen','pointerup','lastNonMushaf'])
     assert.ok(app.includes(s), s);
+});
+
+test('mushaf page light paper in dark mode (v8, not inverted)', () => {
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const v8 = css.slice(css.indexOf('light paper in dark mode (v8)'));
+  // Night/dark: LIGHT cream paper behind page, no filter, black text readable.
+  assert.ok(v8.includes('.mushaf-frame.night{background:#FBF6E9}'));
+  assert.ok(v8.includes('.mushaf-frame.night img{background:#FBF6E9;filter:none'));
+  assert.ok(v8.includes('.mushaf-immersive .mushaf-frame.night{background:#FBF6E9}'));
+  assert.ok(v8.includes('.mushaf-immersive .mushaf-frame.night img{background:#FBF6E9;filter:none'));
+  assert.ok(!v8.includes('filter:invert'), 'v8 night must not invert');
+  // Cream/sepia explicit paper backgrounds remain (v7).
+  assert.ok(css.includes('.mushaf-immersive .mushaf-frame.cream{background:#FBF6E9}'));
+  assert.ok(css.includes('.mushaf-immersive .mushaf-frame.sepia{background:#F3E5C8}'));
+  // v8 override wins cascade over v7 invert and v5 immersive blocks.
+  assert.ok(css.indexOf('light paper in dark mode (v8)') > css.indexOf('contrast fix (v7)'));
+  assert.ok(css.indexOf('contrast fix (v7)') > css.indexOf('immersive full-screen reader (v5)'));
 });
