@@ -1,9 +1,12 @@
 import { METHODS, PRAYERS, prayerTimesYMD, fmtTime, qiblaBearing, methodForCountry,
   tzOffsetHours, cityDateParts, cityInstant } from './prayer.js';
+import { CHAPTERS, chapterById } from './adhkar.js';
+import { upcomingOccasions, nextRamadan, isRamadan, hijriParts } from './hijri.js';
 
 const $ = id => document.getElementById(id);
 const PRESETS = [
   { name:'الزقازيق', country:'مصر', admin:'الشرقية', lat:30.5877, lng:31.5020, timezone:'Africa/Cairo', countryCode:'EG' },
+  { name:'صبيح', country:'مصر', admin:'الشرقية', lat:30.62, lng:31.55, timezone:'Africa/Cairo', countryCode:'EG' },
   { name:'القاهرة', country:'مصر', admin:'', lat:30.0444, lng:31.2357, timezone:'Africa/Cairo', countryCode:'EG' },
   { name:'مكة المكرمة', country:'السعودية', admin:'', lat:21.3891, lng:39.8579, timezone:'Asia/Riyadh', countryCode:'SA' },
   { name:'المدينة المنورة', country:'السعودية', admin:'', lat:24.4672, lng:39.6111, timezone:'Asia/Riyadh', countryCode:'SA' },
@@ -20,30 +23,65 @@ const PRESETS = [
   { name:'كوالالمبور', country:'ماليزيا', admin:'', lat:3.1390, lng:101.6869, timezone:'Asia/Kuala_Lumpur', countryCode:'MY' },
   { name:'جاكرتا', country:'إندونيسيا', admin:'', lat:-6.2088, lng:106.8456, timezone:'Asia/Jakarta', countryCode:'ID' },
 ];
-const ICONS = { fajr:'🌅', sunrise:'☀️', dhuhr:'🌞', asr:'🌤️', maghrib:'🌇', isha:'🌙' };
+const ICONS = {
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/>',
+  moon:'<path d="M20 15A8.5 8.5 0 1 1 9 4a7 7 0 0 0 11 11z"/>',
+  sleep:'<path d="M20 15A8.5 8.5 0 1 1 9 4a7 7 0 0 0 11 11zM17 3h4l-4 4h4"/>',
+  sunrise:'<path d="M5 18a7 7 0 0 1 14 0M12 5V2M4.9 9.9L3 8M19.1 9.9L21 8M2 21h20M8 21h8"/>',
+  prayer:'<circle cx="13" cy="5" r="2.2"/><path d="M13 8l-3 5 4 3v5M10 13l-4 2M14 16l4 1M4 21h17"/>',
+  kaaba:'<path d="M4 10l8-5 8 5v9H4zM4 10l8 4 8-4M12 14v5"/>',
+  plane:'<path d="M10.5 13.5L3 11l1.5-1.5L11 11l3.5-6.5c.6-1 2.5-1 2.5.5L15 12l4.5 1L21 14.5l-6.5 1L13 20l-1.8.5.8-4z"/>',
+  shirt:'<path d="M8 4L3 8l3 3 2-1v10h8V10l2 1 3-3-5-4a4 4 0 0 1-8 0z"/>',
+  door:'<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18"/><circle cx="15" cy="12" r="1"/>',
+  food:'<path d="M4 12h16a8 8 0 0 1-16 0zM2 20h20M9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/>',
+  home:'<path d="M4 11l8-7 8 7M6 9v11h12V9M10 20v-6h4v6"/>',
+  mosque:'<path d="M7 21v-8a5 5 0 0 1 10 0v8M12 8V4M3 21h18M5 21v-6M19 21v-6"/>',
+  heart:'<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  beads:'<circle cx="12" cy="12" r="8" stroke-dasharray="0.1 4.2" stroke-width="3"/><path d="M12 20v2"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/>',
+  sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>',
+};
+const svgIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.moon}</svg>`;
 
-let state = { city: PRESETS[0], method:'auto', asr:1, hour12:true, reminder:0, notify:false };
+let state = { city: PRESETS[0], method:'auto', asr:1, hour12:true, reminder:0, notify:false,
+  theme:'dark', alarms:{ fajr:true, dhuhr:true, asr:true, maghrib:true, isha:true },
+  ramadan:{ iftar:false, suhoor:false, eid:false }, favorites:[],
+  tasbih:{ word:'سُبْحَانَ اللَّهِ', count:0, target:33, rounds:0, total:0 } };
 try { Object.assign(state, JSON.parse(localStorage.getItem('siraj-prayer') || '{}')); } catch {}
 const save = () => localStorage.setItem('siraj-prayer', JSON.stringify(state));
 const method = () => state.method === 'auto' ? methodForCountry(state.city.countryCode) : state.method;
+document.documentElement.dataset.theme = state.theme || 'dark';
 
-let monthCursor = null; // {y,m}
-let fired = new Set();
-
+let monthCursor = null, fired = new Set(), currentNext = null, todayCache = null;
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; setTimeout(()=>t.hidden=true,3400); }
-
 function dayTimes(y,m,d){
   const off = tzOffsetHours(state.city.timezone, new Date(Date.UTC(y,m-1,d,12)));
   return prayerTimesYMD(y,m,d,{ lat:state.city.lat, lng:state.city.lng,
     method:method(), asrFactor:state.asr, tzOffset:off });
 }
+const cityLabel = () => state.city.name + (state.city.country ? '، ' + state.city.country : '');
 
+/* ---------- Tabs ---------- */
+const TAB_OF = { chapter:'adhkar', tasbih:'more', occasions:'more', alarms:'more', cities:'more', settings:'more' };
+function show(view){
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  const tab = TAB_OF[view] || view;
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo({ top:0 });
+}
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
+$('cityPill').onclick = () => show('cities');
+$('qiblaCityPill').onclick = () => show('cities');
+
+/* ---------- Times ---------- */
 function render(){
   const { city } = state, tz = city.timezone;
   const { y,m,d } = cityDateParts(tz);
-  const times = dayTimes(y,m,d);
-  const now = Date.now();
-  // next prayer (skip sunrise as a prayer, but show it in cards)
+  const times = dayTimes(y,m,d), now = Date.now();
+  todayCache = { y,m,d,times };
   let next = null;
   for (const [key,name] of PRAYERS){
     if (key==='sunrise') continue;
@@ -56,47 +94,42 @@ function render(){
     next = { key:'fajr', name:'الفجر', hour:tt.fajr,
       at: cityInstant(t.getUTCFullYear(), t.getUTCMonth()+1, t.getUTCDate(), tt.fajr, tz) };
   }
-  $('cityName').textContent = city.name;
-  $('cityMeta').textContent = [city.admin, city.country].filter(Boolean).join(' · ');
+  $('cityPillText').textContent = cityLabel();
+  $('qiblaCityText').textContent = cityLabel();
   try {
     $('hijriDate').textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic',
-      { timeZone:tz, day:'numeric', month:'long', year:'numeric' }).format(new Date());
-    $('gregDate').textContent = new Intl.DateTimeFormat('ar-EG',
       { timeZone:tz, weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(new Date());
+    $('gregDate').textContent = new Intl.DateTimeFormat('ar-EG',
+      { timeZone:tz, day:'numeric', month:'long', year:'numeric' }).format(new Date());
   } catch {}
   $('nextName').textContent = next.name;
   $('nextTime').textContent = fmtTime(next.hour, state.hour12);
-  $('methodLine').textContent = 'طريقة الحساب: ' + METHODS[method()].name +
-    (state.asr===2 ? ' · عصر حنفي' : ' · عصر الجمهور') + ' · توقيت ' + tz;
+  $('methodLine').textContent = METHODS[method()].name + (state.asr===2 ? ' · عصر حنفي' : '');
   $('polarNote').hidden = !times.polar;
-
-  $('timesGrid').innerHTML = PRAYERS.map(([key,name],i)=>{
+  $('timesList').innerHTML = PRAYERS.map(([key,name],i)=>{
     const at = cityInstant(y,m,d,times[key],tz);
-    const cls = key===next.key && at>now ? 'next' : (at<=now ? 'past' : '');
-    return `<div class="time-card ${cls}" style="animation-delay:${i*60}ms">
-      <div class="ic">${ICONS[key]}</div><div class="nm">${name}</div>
-      <div class="tm">${fmtTime(times[key], state.hour12)}</div></div>`;
+    const cls = key===next.key && at>now ? 'next' : (at<=now ? 'past' : 'upcoming');
+    return `<div class="time-row ${cls}" style="animation-delay:${i*60}ms">
+      <span class="nm">${name}</span><span class="tm">${fmtTime(times[key], state.hour12)}</span></div>`;
   }).join('');
-
-  // sun arc position between sunrise and maghrib
+  // sun ring: progress sunrise->maghrib
   const sr = cityInstant(y,m,d,times.sunrise,tz), mg = cityInstant(y,m,d,times.maghrib,tz);
   const frac = Math.min(1, Math.max(0, (now-sr)/Math.max(1,(mg-sr))));
-  const ang = Math.PI*(1-frac);
-  $('sunDot').setAttribute('cx', 160+150*Math.cos(ang));
-  $('sunDot').setAttribute('cy', 82-56*Math.sin(ang));
-
+  $('sunRingProg').style.strokeDashoffset = 326.7 * (1 - frac);
+  $('sunRingDot').style.transform = `rotate(${frac*360}deg)`;
+  $('sunRingDot').style.transformOrigin = '60px 60px';
   const q = qiblaBearing(city.lat, city.lng);
   $('qiblaDeg').textContent = q.toFixed(1);
-  $('qiblaNeedle').style.transform = `rotate(${q}deg)`;
-
+  if (!compassOn) $('qiblaRing').style.transform = `rotate(${q}deg)`;
+  $('imsakTime').textContent = fmtTime(times.fajr, state.hour12);
+  $('iftarTime').textContent = fmtTime(times.maghrib, state.hour12);
+  $('iftarAlarmSub').textContent = `نبهني قبل المغرب بنصف ساعة | ${fmtTime(times.maghrib - .5, state.hour12)}`;
+  $('suhoorAlarmSub').textContent = `نبهني قبل الفجر بساعة | ${fmtTime(times.fajr - 1, state.hour12)}`;
   document.querySelectorAll('#presets button').forEach(b =>
     b.classList.toggle('active', b.dataset.name === city.name));
-  renderMonth(y,m,d);
-  tick(next);
+  renderMonth(y,m,d); renderAlarms(times); tick(next);
   return next;
 }
-
-let currentNext = null;
 function tick(next){
   if (next) currentNext = next;
   if (!currentNext) return;
@@ -105,7 +138,7 @@ function tick(next){
   const s = Math.floor(diff/1000);
   $('countdown').textContent =
     [Math.floor(s/3600), Math.floor(s%3600/60), s%60].map(v=>String(v).padStart(2,'0')).join(':');
-  checkNotify(currentNext, diff);
+  checkNotify();
 }
 setInterval(()=>tick(), 1000);
 setInterval(()=>render(), 60000);
@@ -123,22 +156,41 @@ function chime(){
     });
   }catch{}
 }
-function checkNotify(next, diff){
-  if (!state.notify) return;
-  const marks = [0, ...(state.reminder ? [state.reminder*60000] : [])];
-  for (const mark of marks){
-    const id = next.at + ':' + mark;
-    if (diff <= mark + 1000 && diff > mark - 60000 && !fired.has(id)){
-      fired.add(id);
-      const title = mark ? `اقترب أذان ${next.name}` : `حان الآن وقت ${next.name}`;
-      const body = `${state.city.name} — ${fmtTime(next.hour, state.hour12)}`;
-      if ('Notification' in window && Notification.permission==='granted')
-        new Notification('سِراج لمواقيت الصلاة', { body: title + ' · ' + body, icon:'icons/icon-192.png' });
-      toast(title + ' · ' + body); chime();
+function fire(id, title, body){
+  if (fired.has(id)) return; fired.add(id);
+  if ('Notification' in window && Notification.permission==='granted')
+    new Notification('سِراج لمواقيت الصلاة', { body: title + ' · ' + body, icon:'icons/icon-192.png' });
+  toast(title + ' · ' + body); chime();
+  if (navigator.vibrate) navigator.vibrate([200,100,200]);
+}
+function checkNotify(){
+  if (!state.notify || !todayCache) return;
+  const { y,m,d,times } = todayCache, tz = state.city.timezone, now = Date.now();
+  const due = (at, windowMs=60000) => now >= at && now < at + windowMs;
+  for (const [key,name] of PRAYERS){
+    if (key==='sunrise' || !state.alarms[key]) continue;
+    const at = cityInstant(y,m,d,times[key],tz);
+    if (due(at)) fire(at+':adhan', `حان الآن وقت ${name}`, `${state.city.name} — ${fmtTime(times[key], state.hour12)}`);
+    if (state.reminder && due(at - state.reminder*60000))
+      fire(at+':rem', `اقترب أذان ${name}`, `بعد ${state.reminder} دقائق — ${state.city.name}`);
+  }
+  const inRamadan = isRamadan();
+  if (state.ramadan.iftar && inRamadan){
+    const at = cityInstant(y,m,d,times.maghrib - .5,tz);
+    if (due(at)) fire(at+':iftar', 'منبه الإفطار', `المغرب ${fmtTime(times.maghrib, state.hour12)} — ${state.city.name}`);
+  }
+  if (state.ramadan.suhoor && inRamadan){
+    const at = cityInstant(y,m,d,times.fajr - 1,tz);
+    if (due(at)) fire(at+':suhoor', 'منبه السحور', `الفجر ${fmtTime(times.fajr, state.hour12)} — ${state.city.name}`);
+  }
+  if (state.ramadan.eid){
+    const h = hijriParts();
+    if (h.m === 10 && h.d === 1){
+      const at = cityInstant(y,m,d,times.sunrise - .5,tz);
+      if (due(at)) fire(at+':eid', 'عيد فطر مبارك', 'صلاة العيد بعد الشروق — تقبل الله منا ومنكم');
     }
   }
 }
-
 function renderMonth(cy, cm, todayD){
   if (!monthCursor) monthCursor = { y:cy, m:cm };
   const { y, m } = monthCursor;
@@ -148,8 +200,7 @@ function renderMonth(cy, cm, todayD){
   let html = '<tr><th>اليوم</th>' + PRAYERS.map(([,n])=>`<th>${n}</th>`).join('') + '</tr>';
   for (let d=1; d<=days; d++){
     const t = dayTimes(y,m,d);
-    const isToday = y===cy && m===cm && d===todayD;
-    html += `<tr class="${isToday?'today':''}"><td>${d}</td>` +
+    html += `<tr class="${y===cy&&m===cm&&d===todayD?'today':''}"><td>${d}</td>` +
       PRAYERS.map(([k])=>`<td>${fmtTime(t[k], state.hour12)}</td>`).join('') + '</tr>';
   }
   $('monthTable').innerHTML = html;
@@ -157,118 +208,276 @@ function renderMonth(cy, cm, todayD){
 $('prevMonth').onclick = ()=>{ monthCursor.m--; if(monthCursor.m<1){monthCursor.m=12;monthCursor.y--;} render(); };
 $('nextMonth').onclick = ()=>{ monthCursor.m++; if(monthCursor.m>12){monthCursor.m=1;monthCursor.y++;} render(); };
 
-// --- City search (Open-Meteo geocoding, worldwide, Arabic) ---
-let debounce, aborter;
-$('citySearch').addEventListener('input', e=>{
-  clearTimeout(debounce);
-  const q = e.target.value.trim();
-  const box = $('searchResults');
-  if (q.length < 2){ box.hidden = true; return; }
-  debounce = setTimeout(async ()=>{
-    box.hidden = false;
-    box.innerHTML = '<div class="empty">جارٍ البحث في مدن العالم…</div>';
-    aborter?.abort(); aborter = new AbortController();
-    try{
-      const url = 'https://geocoding-api.open-meteo.com/v1/search?count=10&language=ar&format=json&name='
-        + encodeURIComponent(q);
-      const res = await fetch(url, { signal: aborter.signal });
-      const data = await res.json();
-      const results = data.results || [];
-      if (!results.length){ box.innerHTML = '<div class="empty">لا نتائج — جرّب اسمًا آخر أو بالإنجليزية.</div>'; return; }
-      box.innerHTML = '';
-      for (const r of results){
-        const b = document.createElement('button');
-        b.innerHTML = `<b></b><span></span>`;
-        b.querySelector('b').textContent = r.name;
-        b.querySelector('span').textContent =
-          [r.admin1, r.country].filter(Boolean).join(' · ') + (r.timezone ? ' · ' + r.timezone : '');
-        b.onclick = ()=>{
-          setCity({ name:r.name, country:r.country||'', admin:r.admin1||'',
-            lat:r.latitude, lng:r.longitude, timezone:r.timezone||'UTC', countryCode:r.country_code||'' });
-          box.hidden = true; $('citySearch').value = '';
-        };
-        box.appendChild(b);
-      }
-    }catch(err){
-      if (err.name !== 'AbortError')
-        box.innerHTML = '<div class="empty">تعذّر البحث (يلزم إنترنت) — اختر من المدن السريعة أسفل.</div>';
-    }
-  }, 350);
-});
-document.addEventListener('click', e=>{
-  if (!e.target.closest('.search-box')) $('searchResults').hidden = true;
-});
-
-function setCity(city){
-  state.city = city; monthCursor = null; fired.clear(); save(); render();
-  toast('تم اختيار ' + city.name + (city.country ? ' — ' + city.country : ''));
+/* ---------- Adhkar ---------- */
+function renderAdhkar(filter=''){
+  const q = filter.trim();
+  const tiles = CHAPTERS.filter(c => c.tile);
+  $('adhkarTiles').innerHTML = tiles.map(c =>
+    `<button class="tile" data-ch="${c.id}">${svgIcon(c.icon)}<span>${c.tile}</span></button>`).join('');
+  const list = CHAPTERS.filter(c => !q || c.title.includes(q) ||
+    c.items.some(i => i.text.includes(q)));
+  $('chapterList').innerHTML = list.length ? list.map(c =>
+    `<button class="chapter-row" data-ch="${c.id}">
+      <span class="num">${CHAPTERS.indexOf(c)+1}</span><span>${c.title}</span>
+      <span class="chev">‹</span></button>`).join('')
+    : '<p class="muted center">لا نتائج — جرّب كلمة أخرى.</p>';
+  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => openChapter(b.dataset.ch));
+}
+$('adhkarSearch').addEventListener('input', e => renderAdhkar(e.target.value));
+function openChapter(id){
+  const c = chapterById(id); if (!c) return;
+  $('chapterTitle').textContent = c.title;
+  $('chapterItems').innerHTML = c.items.map((item,i)=>`
+    <div class="dhikr-card">
+      <p class="dhikr-text">${item.text}</p>
+      <div class="dhikr-meta"><span class="dhikr-src">${item.source}</span>
+        <button class="count-btn" data-i="${i}" data-repeat="${item.repeat}">
+          <svg class="count-ring" viewBox="0 0 42 42"><circle class="track" cx="21" cy="21" r="17"/>
+          <circle class="prog" cx="21" cy="21" r="17" stroke-dasharray="106.8" stroke-dashoffset="106.8"/></svg>
+          <span class="cnt">0 / ${item.repeat}</span></button>
+      </div></div>`).join('');
+  document.querySelectorAll('.count-btn').forEach(btn=>{
+    let n = 0; const rep = +btn.dataset.repeat;
+    btn.onclick = ()=>{
+      if (n >= rep){ n = 0; }
+      else { n++; if (navigator.vibrate) navigator.vibrate(n===rep ? [120,60,180] : 25); }
+      btn.querySelector('.cnt').textContent = `${n} / ${rep}`;
+      btn.querySelector('.prog').style.strokeDashoffset = 106.8 * (1 - n/rep);
+      btn.classList.toggle('done', n >= rep);
+    };
+  });
+  show('chapter');
 }
 
-// presets
-$('presets').innerHTML = '';
-for (const p of PRESETS){
-  const b = document.createElement('button');
-  b.textContent = p.name; b.dataset.name = p.name;
-  b.onclick = ()=>setCity(p);
-  $('presets').appendChild(b);
-}
-
-// geolocation
-$('geoBtn').onclick = ()=>{
-  if (!navigator.geolocation){ toast('المتصفح لا يدعم تحديد الموقع'); return; }
-  toast('جارٍ تحديد موقعك…');
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    const { latitude:lat, longitude:lng } = pos.coords;
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    let name = 'موقعي الحالي', country = '', admin = '', countryCode = '';
-    try{
-      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=ar`);
-      const j = await r.json();
-      name = j.city || j.locality || name; country = j.countryName || '';
-      admin = j.principalSubdivision || ''; countryCode = j.countryCode || '';
-    }catch{}
-    setCity({ name, country, admin, lat, lng, timezone, countryCode });
-  }, ()=>toast('تعذّر تحديد الموقع — ابحث عن مدينتك بالاسم'), { timeout:10000 });
-};
-
-// compass
+/* ---------- Qibla compass ---------- */
+let compassOn = false;
 $('compassBtn').onclick = async ()=>{
   try{
     if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)
       await DeviceOrientationEvent.requestPermission();
     window.addEventListener('deviceorientationabsolute', onOrient, true);
     window.addEventListener('deviceorientation', onOrient, true);
+    compassOn = true;
     $('compassNote').textContent = 'حرّك الهاتف أفقيًا؛ السهم يشير للقبلة.';
   }catch{ $('compassNote').textContent = 'تعذّر تفعيل البوصلة على هذا الجهاز.'; }
 };
 function onOrient(e){
   const heading = e.webkitCompassHeading ?? (e.alpha != null ? 360 - e.alpha : null);
   if (heading == null) return;
-  const q = qiblaBearing(state.city.lat, state.city.lng);
-  $('qiblaNeedle').style.transform = `rotate(${q - heading}deg)`;
+  $('qiblaRing').style.transform = `rotate(${qiblaBearing(state.city.lat, state.city.lng) - heading}deg)`;
 }
 
-// settings
-const methodSel = $('methodSel');
-for (const [k,v] of Object.entries(METHODS)){
-  const o = document.createElement('option'); o.value=k; o.textContent=v.name; methodSel.appendChild(o);
+/* ---------- Ramadan ---------- */
+function ramadanCardSVG(title, sub, c1, c2){
+  return `<svg viewBox="0 0 336 448" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="g${c1.slice(1)}" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+  <rect width="336" height="448" fill="url(#g${c1.slice(1)})"/>
+  <path d="M228 58a62 62 0 1 0 40 98 76 76 0 0 1-40-98z" fill="#E9B85B"/>
+  <g fill="#FFE9B8"><circle cx="52" cy="70" r="3"/><circle cx="286" cy="196" r="2.6"/><circle cx="70" cy="170" r="2.4"/><circle cx="150" cy="52" r="2.4"/></g>
+  <path d="M0 372 Q84 340 168 366 T336 360 V448 H0Z" fill="rgba(0,0,0,.3)"/>
+  <g fill="#2A0E18"><rect x="216" y="318" width="76" height="46"/><path d="M230 318a24 24 0 0 1 48 0z"/><rect x="204" y="296" width="10" height="68"/><path d="M201 296l8-16 8 16z"/></g>
+  <text x="168" y="248" text-anchor="middle" font-family="Cairo,sans-serif" font-size="42" font-weight="900" fill="#FFF7F0">${title}</text>
+  <text x="168" y="292" text-anchor="middle" font-family="Tajawal,sans-serif" font-size="21" fill="#F3D9DE">${sub}</text>
+  <text x="168" y="424" text-anchor="middle" font-family="Cairo,sans-serif" font-size="17" font-weight="800" fill="#E9B85B">سِراج ☾</text></svg>`;
 }
-function syncSettings(){
-  methodSel.value = state.method; $('asrSel').value = String(state.asr);
-  $('hourSel').value = state.hour12 ? '12' : '24';
-  $('reminderSel').value = String(state.reminder); $('notifyChk').checked = state.notify;
+function renderRamadan(){
+  const r = nextRamadan();
+  if (r){
+    $('ramadanCount').textContent = r.daysLeft === 0
+      ? `رمضان ${r.hijriYear} هـ — الشهر الكريم جارٍ، تقبل الله صيامكم`
+      : `بقي على رمضان ${r.hijriYear} هـ: ${r.daysLeft} يومًا (${new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(r.date)})`;
+  }
+  const cards = [
+    ['رمضان كريم','كل عام وأنتم بخير','#7A1E38','#4A1420'],
+    ['تقبل الله صيامكم','وجعل أيامكم نورًا وبركة','#93314B','#5A1428'],
+    ['أهلًا رمضان','شهر القرآن والقيام','#4A1420','#2A0E18'],
+  ];
+  $('ramadanCards').innerHTML = cards.map(([t,s,c1,c2],i)=>
+    `<div class="rcard">${ramadanCardSVG(t,s,c1,c2)}
+     <button class="btn ghost small-btn" data-card="${i}">تنزيل البطاقة</button></div>`).join('');
+  document.querySelectorAll('[data-card]').forEach(b => b.onclick = ()=>{
+    const [t,s,c1,c2] = cards[+b.dataset.card];
+    const blob = new Blob([ramadanCardSVG(t,s,c1,c2)], { type:'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'siraj-ramadan-card.svg'; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $('iftarToggle').checked = state.ramadan.iftar;
+  $('suhoorToggle').checked = state.ramadan.suhoor;
+  $('eidToggle').checked = state.ramadan.eid;
 }
-$('settingsBtn').onclick = ()=>{ syncSettings(); $('settingsDlg').showModal(); };
-methodSel.onchange = e=>{ state.method=e.target.value; save(); render(); };
-$('asrSel').onchange = e=>{ state.asr=+e.target.value; save(); render(); };
-$('hourSel').onchange = e=>{ state.hour12=e.target.value==='12'; save(); render(); };
-$('reminderSel').onchange = e=>{ state.reminder=+e.target.value; save(); };
+for (const [id,key] of [['iftarToggle','iftar'],['suhoorToggle','suhoor'],['eidToggle','eid']])
+  $(id).onchange = async e=>{
+    state.ramadan[key] = e.target.checked; save();
+    if (e.target.checked){
+      state.notify = true; $('notifyChk').checked = true; save();
+      if ('Notification' in window && Notification.permission==='default')
+        await Notification.requestPermission();
+      toast('المنبه يعمل ما دامت الصفحة مفتوحة');
+    }
+  };
+
+/* ---------- More ---------- */
+const MORE = [
+  ['tasbih','السبحة','beads'],['occasions','المناسبات','calendar'],['alarms','المنبه','bell'],
+  ['cities','المدن','pin'],['settings','الإعدادات','sliders'],
+];
+$('moreList').innerHTML = MORE.map(([v,name,icon],i)=>
+  `<button class="more-row ${i%2?'alt':''}" data-view="${v}">${svgIcon(icon)}<span>${name}</span><span class="chev">‹</span></button>`).join('');
+document.querySelectorAll('.more-row').forEach(b => b.onclick = () => show(b.dataset.view));
+
+/* Tasbih */
+const TASBIH_WORDS = ['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','اللَّهُ أَكْبَرُ','أَسْتَغْفِرُ اللَّهَ','لَا إِلَهَ إِلَّا اللَّهُ'];
+function renderTasbih(){
+  const t = state.tasbih;
+  $('tasbihPresets').innerHTML = TASBIH_WORDS.map(w =>
+    `<button class="${w===t.word?'active':''}" data-w="${w}">${w}</button>`).join('');
+  document.querySelectorAll('#tasbihPresets button').forEach(b => b.onclick = ()=>{
+    state.tasbih.word = b.dataset.w; state.tasbih.count = 0; save(); renderTasbih();
+  });
+  $('tasbihWord').textContent = t.word;
+  $('tasbihCount').textContent = t.count;
+  $('tasbihTarget').textContent = 'من ' + t.target;
+  $('tasbihRounds').textContent = t.rounds;
+  $('tasbihTotal').textContent = t.total;
+  $('tasbihTargetBtn').textContent = 'الهدف: ' + t.target;
+}
+$('tasbihBtn').onclick = ()=>{
+  const t = state.tasbih; t.count++; t.total++;
+  if (navigator.vibrate) navigator.vibrate(t.count >= t.target ? [120,60,180] : 20);
+  if (t.count >= t.target){ t.rounds++; t.count = 0; toast('أتممت جولة — تقبل الله'); }
+  save(); renderTasbih();
+};
+$('tasbihTargetBtn').onclick = ()=>{
+  state.tasbih.target = state.tasbih.target === 33 ? 100 : 33; save(); renderTasbih();
+};
+$('tasbihReset').onclick = ()=>{ state.tasbih = { ...state.tasbih, count:0, rounds:0, total:0 }; save(); renderTasbih(); };
+
+/* Occasions */
+function renderOccasions(){
+  $('occList').innerHTML = upcomingOccasions().map(o=>`
+    <div class="occ-row"><span><b>${o.name}</b>
+      <small>${new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(o.date)} · ${o.hijriYear} هـ</small></span>
+      <span class="occ-days">${o.daysLeft===0?'اليوم':o.daysLeft===1?'غدًا':'بعد '+o.daysLeft+' يومًا'}</span></div>`).join('');
+}
+
+/* Alarms */
+function renderAlarms(times){
+  $('alarmList').innerHTML = PRAYERS.filter(([k])=>k!=='sunrise').map(([key,name])=>`
+    <label class="toggle-row"><span><b>${name}</b>
+      <small>${times ? fmtTime(times[key], state.hour12) : ''} — ${state.city.name}</small></span>
+      <input type="checkbox" data-alarm="${key}" ${state.alarms[key]?'checked':''}><i></i></label>`).join('');
+  document.querySelectorAll('[data-alarm]').forEach(c => c.onchange = ()=>{
+    state.alarms[c.dataset.alarm] = c.checked; save();
+  });
+}
+$('notifyChk').checked = state.notify;
 $('notifyChk').onchange = async e=>{
   state.notify = e.target.checked; save();
   if (state.notify && 'Notification' in window && Notification.permission==='default')
     await Notification.requestPermission();
   if (state.notify) toast('التنبيه يعمل ما دامت الصفحة مفتوحة');
 };
+$('reminderSel').value = String(state.reminder);
+$('reminderSel').onchange = e=>{ state.reminder=+e.target.value; save(); };
 
-render();
+/* Cities: search, presets, favorites, geolocation */
+let debounce, aborter;
+$('citySearch').addEventListener('input', e=>{
+  clearTimeout(debounce);
+  const q = e.target.value.trim(), box = $('searchResults');
+  if (q.length < 2){ box.hidden = true; return; }
+  debounce = setTimeout(async ()=>{
+    box.hidden = false;
+    box.innerHTML = '<div class="empty">جارٍ البحث في مدن العالم…</div>';
+    aborter?.abort(); aborter = new AbortController();
+    try{
+      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&language=ar&format=json&name='
+        + encodeURIComponent(q), { signal: aborter.signal });
+      const results = (await res.json()).results || [];
+      if (!results.length){ box.innerHTML = '<div class="empty">لا نتائج — جرّب اسمًا آخر أو بالإنجليزية.</div>'; return; }
+      box.innerHTML = '';
+      for (const r of results){
+        const b = document.createElement('button');
+        b.innerHTML = '<b></b><span></span>';
+        b.querySelector('b').textContent = r.name;
+        b.querySelector('span').textContent =
+          [r.admin1, r.country].filter(Boolean).join(' · ') + (r.timezone ? ' · ' + r.timezone : '');
+        b.onclick = ()=>{
+          setCity({ name:r.name, country:r.country||'', admin:r.admin1||'',
+            lat:r.latitude, lng:r.longitude, timezone:r.timezone||'UTC', countryCode:r.country_code||'' });
+          box.hidden = true; $('citySearch').value = ''; show('times');
+        };
+        box.appendChild(b);
+      }
+    }catch(err){
+      if (err.name !== 'AbortError')
+        box.innerHTML = '<div class="empty">تعذّر البحث (يلزم إنترنت) — اختر من المدن السريعة.</div>';
+    }
+  }, 350);
+});
+document.addEventListener('click', e=>{
+  if (!e.target.closest('.search-box')) $('searchResults').hidden = true;
+});
+function setCity(city){
+  state.city = city; monthCursor = null; fired.clear(); save(); render();
+  toast('تم اختيار ' + city.name + (city.country ? ' — ' + city.country : ''));
+}
+$('presets').innerHTML = '';
+for (const p of PRESETS){
+  const b = document.createElement('button');
+  b.textContent = p.name; b.dataset.name = p.name;
+  b.onclick = ()=>{ setCity(p); show('times'); };
+  $('presets').appendChild(b);
+}
+function renderFavorites(){
+  $('favList').innerHTML = state.favorites.length ? state.favorites.map((f,i)=>`
+    <div class="fav-row" data-fav="${i}"><span>★ ${f.name}${f.country?' — '+f.country:''}</span>
+    <button class="del" data-del="${i}" aria-label="حذف">✕</button></div>`).join('')
+    : '<p class="muted">لا مدن مفضلة بعد.</p>';
+  document.querySelectorAll('[data-fav]').forEach(r => r.onclick = e=>{
+    if (e.target.dataset.del !== undefined) return;
+    setCity(state.favorites[+r.dataset.fav]); show('times');
+  });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = ()=>{
+    state.favorites.splice(+b.dataset.del,1); save(); renderFavorites();
+  });
+}
+$('favAdd').onclick = ()=>{
+  if (!state.favorites.some(f => f.name===state.city.name && f.lat===state.city.lat))
+    state.favorites.push(state.city);
+  save(); renderFavorites(); toast('أُضيفت ' + state.city.name + ' للمفضلة');
+};
+$('geoBtn').onclick = ()=>{
+  if (!navigator.geolocation){ toast('المتصفح لا يدعم تحديد الموقع'); return; }
+  toast('جارٍ تحديد موقعك…');
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const { latitude:lat, longitude:lng } = pos.coords;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    let name='موقعي الحالي', country='', admin='', countryCode='';
+    try{
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=ar`);
+      const j = await r.json();
+      name = j.city || j.locality || name; country = j.countryName || '';
+      admin = j.principalSubdivision || ''; countryCode = j.countryCode || '';
+    }catch{}
+    setCity({ name, country, admin, lat, lng, timezone, countryCode }); show('times');
+  }, ()=>toast('تعذّر تحديد الموقع — ابحث عن مدينتك بالاسم'), { timeout:10000 });
+};
+
+/* Settings */
+const methodSel = $('methodSel');
+for (const [k,v] of Object.entries(METHODS)){
+  const o = document.createElement('option'); o.value=k; o.textContent=v.name; methodSel.appendChild(o);
+}
+methodSel.value = state.method; $('asrSel').value = String(state.asr);
+$('hourSel').value = state.hour12 ? '12' : '24'; $('themeSel').value = state.theme || 'dark';
+methodSel.onchange = e=>{ state.method=e.target.value; save(); render(); };
+$('asrSel').onchange = e=>{ state.asr=+e.target.value; save(); render(); };
+$('hourSel').onchange = e=>{ state.hour12=e.target.value==='12'; save(); render(); };
+$('themeSel').onchange = e=>{ state.theme=e.target.value;
+  document.documentElement.dataset.theme = state.theme; save(); };
+
+renderAdhkar(); renderRamadan(); renderTasbih(); renderOccasions(); renderFavorites(); render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
