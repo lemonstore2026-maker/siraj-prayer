@@ -45,7 +45,7 @@ test('tabbed UI wiring present, no Bilal branding', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("from './adhkar.js'") && app.includes("from './hijri.js'"));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('siraj-prayer-v5') && sw.includes('adhkar.js'));
+  assert.ok(sw.includes('siraj-prayer-v6') && sw.includes('adhkar.js'));
 });
 
 test('contrast: countdown burgundy in light theme, pale gold only on dark', () => {
