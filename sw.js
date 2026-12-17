@@ -1,4 +1,4 @@
-const CACHE='siraj-prayer-v4';
+const CACHE='siraj-prayer-v5';
 const RUNTIME='siraj-prayer-runtime';
 const ASSETS=['.','index.html','style.css','app.js','prayer.js','adhkar.js','hijri.js','mushaf.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});

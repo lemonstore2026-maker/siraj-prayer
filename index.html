@@ -67,19 +67,8 @@
   <div id="chapterItems"></div>
 </div></section>
 
-<section class="view" id="view-mushaf"><div class="wrap">
-  <h2 class="view-title">المصحف</h2>
-  <p class="muted small mushaf-note">صفحات مصحف المدينة المنورة بالرسم العثماني (٦٠٤ صفحات) — تُحمّل الصفحة عند فتحها وتُحفظ على جهازك للقراءة دون إنترنت.</p>
-  <div class="mushaf-tools">
-    <button class="btn ghost small-btn" id="mushafIndexBtn">الفهرس</button>
-    <button class="btn ghost small-btn" id="mushafContinue">أكمل القراءة</button>
-    <button class="btn ghost small-btn" id="mushafBookmark">🔖 علامة</button>
-    <label class="mushaf-jump">صفحة <input id="mushafJump" type="number" min="1" max="604" inputmode="numeric"></label>
-    <select id="mushafTheme" aria-label="مظهر الصفحة">
-      <option value="cream">ورقي</option><option value="sepia">سيبيا</option><option value="night">ليلي</option>
-    </select>
-  </div>
-  <div class="mushaf-meta" id="mushafMeta"></div>
+<section class="view" id="view-mushaf">
+<div class="mushaf-immersive" id="mushafImmersive">
   <div class="mushaf-frame" id="mushafFrame">
     <div class="mushaf-loading" id="mushafLoading">جارٍ تحميل الصفحة…</div>
     <img id="mushafImg" alt="صفحة من مصحف المدينة بالرسم العثماني" draggable="false">
@@ -87,16 +76,31 @@
       <p>تعذّر تحميل الصفحة — تحتاج إنترنت أول مرة، ثم تُحفظ على جهازك.</p>
       <button class="btn primary small-btn" id="mushafRetry">إعادة المحاولة</button></div>
   </div>
-  <div class="mushaf-nav">
-    <button class="btn ghost" id="mushafPrev">‹ السابقة</button>
-    <span class="mushaf-pageno" id="mushafPageNo"></span>
-    <button class="btn primary" id="mushafNext">التالية ›</button>
+  <div class="mushaf-bar mushaf-bar-top" id="mushafTopBar">
+    <button class="mbar-btn mbar-exit" id="mushafExit" aria-label="الخروج من المصحف">‹ خروج</button>
+    <div class="mushaf-meta" id="mushafMeta"></div>
+    <button class="mbar-btn" id="mushafIndexBtn">الفهرس</button>
+    <button class="mbar-btn" id="mushafBookmark">🔖 علامة</button>
+    <select id="mushafTheme" aria-label="مظهر الصفحة">
+      <option value="cream">ورقي</option><option value="sepia">سيبيا</option><option value="night">ليلي</option>
+    </select>
+    <button class="mbar-btn mbar-fs" id="mushafFullscreen" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
   </div>
-  <p class="muted small center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم الأسهم.</p>
+  <div class="mushaf-bar mushaf-bar-bottom" id="mushafBottomBar">
+    <button class="mbar-btn" id="mushafPrev">‹ السابقة</button>
+    <span class="mushaf-pageno" id="mushafPageNo"></span>
+    <label class="mushaf-jump">صفحة <input id="mushafJump" type="number" min="1" max="604" inputmode="numeric"></label>
+    <button class="mbar-btn" id="mushafContinue">أكمل القراءة</button>
+    <button class="mbar-btn mbar-next" id="mushafNext">التالية ›</button>
+  </div>
+  <p class="mushaf-hint" id="mushafHint">المس الشاشة لإظهار الأدوات · اسحب يمينًا للصفحة التالية</p>
   <div class="mushaf-index" id="mushafIndex" hidden>
-    <div class="index-tabs">
-      <button data-idx="surahs" class="active">السور</button>
-      <button data-idx="juzs">الأجزاء</button></div>
+    <div class="index-head">
+      <div class="index-tabs">
+        <button data-idx="surahs" class="active">السور</button>
+        <button data-idx="juzs">الأجزاء</button></div>
+      <button class="banner-x" id="mushafIndexX" aria-label="إغلاق الفهرس">✕</button>
+    </div>
     <div class="search-box plain"><input id="surahSearch" type="search" autocomplete="off"
       placeholder="ابحث عن سورة…" aria-label="البحث عن سورة"></div>
     <div class="index-list" id="indexList"></div>

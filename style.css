@@ -334,3 +334,59 @@ clip-path:polygon(50% 0,85% 15%,100% 50%,85% 85%,50% 100%,15% 85%,0 50%,15% 15%)
 [data-theme="light"] .brand-mark{background:var(--grad);color:#FFE9B8;border-color:var(--gold)}
 /* Audit: polar note is pale-yellow bg; inherited light text was unreadable in dark theme. */
 .note{color:#2B1A1E}
+
+/* ===== Mushaf immersive full-screen reader (v5) ===== */
+body.mushaf-immersive-on{overflow:hidden;padding-bottom:0}
+body.mushaf-immersive-on .tabbar{display:none}
+#view-mushaf.active{padding:0;animation:none}
+.mushaf-immersive{position:fixed;inset:0;height:100dvh;z-index:50;overflow:hidden;
+background:radial-gradient(120% 90% at 50% 0%,#5A1830 0%,#3A0F1F 55%,#220812 100%);
+touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.mushaf-immersive .mushaf-frame{position:absolute;inset:0;min-height:0;border:0;
+border-radius:0;box-shadow:none;background:transparent;display:grid;place-items:center}
+.mushaf-immersive .mushaf-frame img{width:auto;height:auto;max-width:100vw;
+max-height:100dvh;object-fit:contain;box-shadow:0 0 60px rgba(0,0,0,.55)}
+.mushaf-immersive .mushaf-frame.sepia,.mushaf-immersive .mushaf-frame.night{background:transparent}
+.mushaf-immersive .mushaf-loading{color:#F3D9DE}
+.mushaf-bar{position:absolute;inset-inline:0;z-index:20;display:flex;align-items:center;
+gap:8px;flex-wrap:wrap;padding:10px 12px;color:#FFF7F0;
+background:linear-gradient(180deg,rgba(34,8,18,.92),rgba(34,8,18,.72) 75%,transparent);
+opacity:0;pointer-events:none;transform:translateY(-110%);
+transition:opacity .35s ease,transform .35s ease}
+.mushaf-bar-bottom{bottom:0;background:linear-gradient(0deg,rgba(34,8,18,.94),rgba(34,8,18,.74) 75%,transparent);
+transform:translateY(110%);padding-bottom:calc(12px + env(safe-area-inset-bottom));
+justify-content:space-between}
+.mushaf-bar-top{top:0;padding-top:calc(10px + env(safe-area-inset-top))}
+.mushaf-immersive.tools-visible .mushaf-bar{opacity:1;pointer-events:auto;transform:none}
+.mbar-btn{border:1px solid rgba(233,184,91,.55);background:rgba(74,20,32,.82);color:#FFF7F0;
+border-radius:999px;padding:9px 15px;font:inherit;font-weight:800;font-size:14.5px;
+cursor:pointer;white-space:nowrap;backdrop-filter:blur(6px)}
+.mbar-btn:active{background:#93314B}
+.mbar-exit{background:linear-gradient(135deg,#93314B,#7A1E38);border-color:transparent}
+.mbar-next{background:linear-gradient(135deg,#E9B85B,#C5A15B);color:#4A1420;border-color:transparent}
+.mbar-fs{font-size:17px;padding:7px 13px}
+.mushaf-immersive .mushaf-meta{flex:1;min-width:120px;margin:0;color:#FFE9B8;
+font-size:15px;justify-content:center;gap:14px;text-align:center}
+.mushaf-immersive .mushaf-pageno{color:#FFE9B8;font-size:17px}
+.mushaf-immersive .mushaf-jump{color:#F3D9DE}
+.mushaf-immersive .mushaf-jump input{background:rgba(255,247,240,.12);color:#fff;
+border-color:rgba(233,184,91,.55)}
+.mushaf-immersive #mushafTheme{background:rgba(74,20,32,.82);color:#FFF7F0;
+border-color:rgba(233,184,91,.55);padding:8px}
+.mushaf-hint{position:absolute;inset-inline:0;bottom:calc(22px + env(safe-area-inset-bottom));
+z-index:15;margin:0;text-align:center;color:rgba(255,247,240,.92);font-weight:800;
+font-size:14px;text-shadow:0 2px 12px rgba(0,0,0,.7);pointer-events:none;
+opacity:0;transition:opacity .4s ease}
+.mushaf-immersive.hint-visible .mushaf-hint{opacity:1}
+.mushaf-immersive.tools-visible .mushaf-hint{opacity:0}
+.mushaf-immersive .mushaf-index{position:absolute;z-index:30;inset-inline:0;bottom:0;
+margin:0;border-radius:26px 26px 0 0;border:0;border-top:2px solid var(--gold);
+max-height:80dvh;display:flex;flex-direction:column;
+padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+box-shadow:0 -18px 50px rgba(0,0,0,.5);animation:rise .35s ease both}
+.mushaf-immersive .mushaf-index[hidden]{display:none}
+.index-head{display:flex;align-items:center;gap:10px}
+.index-head .index-tabs{flex:1;margin:0}
+.mushaf-immersive .index-list{max-height:none;flex:1;min-height:0}
+@media(max-width:560px){.mushaf-immersive .mushaf-meta{order:3;flex-basis:100%}
+.mbar-btn{padding:8px 12px;font-size:13.5px}}

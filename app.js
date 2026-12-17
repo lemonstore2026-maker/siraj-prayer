@@ -68,11 +68,14 @@ const cityLabel = () => state.city.name + (state.city.country ? '، ' + state.ci
 
 /* ---------- Tabs ---------- */
 const TAB_OF = { chapter:'adhkar', tasbih:'more', occasions:'more', alarms:'more', cities:'more', settings:'more' };
+let lastNonMushaf = 'times';
 function show(view){
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   const tab = TAB_OF[view] || view;
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  window.scrollTo({ top:0 });
+  document.body.classList.toggle('mushaf-immersive-on', view === 'mushaf');
+  if (view === 'mushaf') enterMushaf();
+  else { lastNonMushaf = view; hideMushafTools(true); window.scrollTo({ top:0 }); }
 }
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => show(b.dataset.tab));
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
@@ -550,24 +553,86 @@ $('mushafTheme').onchange = e=>{
   state.mushaf.theme = e.target.value; save();
   $('mushafFrame').className = 'mushaf-frame ' + state.mushaf.theme;
 };
-let touchX = null;
-$('mushafFrame').addEventListener('touchstart', e=>{ touchX = e.touches[0].clientX; }, { passive:true });
-$('mushafFrame').addEventListener('touchend', e=>{
-  if (touchX == null) return;
-  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
-  if (dx > 60) openMushafPage(state.mushaf.page + 1);       // swipe right = next (RTL book)
-  else if (dx < -60) openMushafPage(state.mushaf.page - 1);
-}, { passive:true });
+/* Immersive reader: tap toggles tools, swipe turns page, tools auto-hide */
+let toolsTimer = null, hintTimer = null;
+const immersiveEl = () => $('mushafImmersive');
+function hideMushafTools(force){
+  clearTimeout(toolsTimer);
+  if (!force && !$('mushafIndex').hidden) return; // keep tools while index sheet open
+  immersiveEl().classList.remove('tools-visible');
+}
+function showMushafTools(ms = 3000){
+  immersiveEl().classList.add('tools-visible');
+  immersiveEl().classList.remove('hint-visible');
+  clearTimeout(toolsTimer);
+  toolsTimer = setTimeout(()=>hideMushafTools(), ms);
+}
+function toggleMushafTools(){
+  immersiveEl().classList.contains('tools-visible') ? hideMushafTools(true) : showMushafTools();
+}
+function enterMushaf(){
+  loadMushafMeta();
+  if (!$('mushafImg').src) openMushafPage(state.mushaf.page);
+  showMushafTools(2800); // brief reveal so tools are discoverable, then auto-hide
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(()=>{
+    if (!immersiveEl().classList.contains('tools-visible')){
+      immersiveEl().classList.add('hint-visible');
+      hintTimer = setTimeout(()=>immersiveEl().classList.remove('hint-visible'), 2600);
+    }
+  }, 3000);
+}
+$('mushafExit').onclick = ()=>{
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  $('mushafIndex').hidden = true;
+  show(lastNonMushaf || 'times');
+};
+$('mushafFullscreen').onclick = async ()=>{
+  try{
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await immersiveEl().requestFullscreen();
+    showMushafTools();
+  }catch{ toast('ملء الشاشة غير متاح في هذا المتصفح'); }
+};
+let press = null;
+$('mushafFrame').addEventListener('pointerdown', e=>{
+  press = { x:e.clientX, y:e.clientY, t:Date.now() };
+});
+$('mushafFrame').addEventListener('pointerup', e=>{
+  if (!press) return;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y, dt = Date.now() - press.t;
+  press = null;
+  if (e.target.closest('button,input,select,a')) return;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4){
+    // swipe: turn page, do NOT toggle tools (RTL book: right = next)
+    openMushafPage(state.mushaf.page + (dx > 0 ? 1 : -1));
+  } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && dt < 450){
+    toggleMushafTools(); // tap
+  }
+});
+$('mushafFrame').addEventListener('pointercancel', ()=>{ press = null; });
+for (const bar of ['mushafTopBar','mushafBottomBar']){
+  $(bar).addEventListener('pointerdown', ()=>showMushafTools(4500));
+  $(bar).addEventListener('focusin', ()=>{ clearTimeout(toolsTimer); });
+  $(bar).addEventListener('focusout', ()=>showMushafTools(3000));
+}
 document.addEventListener('keydown', e=>{
   if (!$('view-mushaf').classList.contains('active')) return;
   if (e.key === 'ArrowLeft') openMushafPage(state.mushaf.page + 1);
   if (e.key === 'ArrowRight') openMushafPage(state.mushaf.page - 1);
+  if (e.key === 'Escape'){
+    if (!$('mushafIndex').hidden){ $('mushafIndex').hidden = true; showMushafTools(); }
+    else hideMushafTools(true);
+  }
 });
 let indexMode = 'surahs';
 $('mushafIndexBtn').onclick = ()=>{
   const el = $('mushafIndex'); el.hidden = !el.hidden;
-  if (!el.hidden){ loadMushafMeta(); renderIndex(); el.scrollIntoView({ behavior:'smooth' }); }
+  if (!el.hidden){ loadMushafMeta(); renderIndex(); clearTimeout(toolsTimer);
+    immersiveEl().classList.add('tools-visible'); }
+  else showMushafTools();
 };
+$('mushafIndexX').onclick = ()=>{ $('mushafIndex').hidden = true; showMushafTools(); };
 document.querySelectorAll('[data-idx]').forEach(b => b.onclick = ()=>{
   indexMode = b.dataset.idx;
   document.querySelectorAll('[data-idx]').forEach(x => x.classList.toggle('active', x === b));
@@ -598,13 +663,10 @@ function renderIndex(){
   }
   box.querySelectorAll('[data-page]').forEach(b => b.onclick = ()=>{
     if (+b.dataset.page) { openMushafPage(+b.dataset.page); $('mushafIndex').hidden = true;
-      window.scrollTo({ top:0, behavior:'smooth' }); }
+      hideMushafTools(true); }
   });
 }
-document.querySelector('[data-tab="mushaf"]').addEventListener('click', ()=>{
-  loadMushafMeta();
-  if (!$('mushafImg').src) openMushafPage(state.mushaf.page);
-});
+/* entering the mushaf tab is handled by show() -> enterMushaf() */
 
 /* ---------- PWA install flow ---------- */
 let deferredPrompt = null;
