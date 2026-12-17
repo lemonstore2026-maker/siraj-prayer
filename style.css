@@ -444,3 +444,34 @@ background:var(--panel2);color:var(--txt);font:inherit;font-weight:900}
   #imsakiaTable td{border-bottom:1px solid #EBDCDD;color:#2B1A1E}
   #imsakiaTable tr.today td{background:#FBF0F2;color:#7A1E38}
 }
+
+/* ===== Mushaf page contrast fix (v7) =====
+   Madinah page PNGs are TRANSPARENT with black text. The immersive frame
+   was transparent, so the dark burgundy backdrop showed through behind
+   black text = unreadable. Every theme now paints an explicit page
+   background behind the image; night fully inverts the image so text is
+   light on near-black. No overlay/tint sits over the page image. */
+.mushaf-frame.cream{background:#FBF6E9}
+.mushaf-frame.cream img{background:#FBF6E9;filter:none;opacity:1;mix-blend-mode:normal}
+.mushaf-frame.sepia{background:#F3E5C8}
+.mushaf-frame.sepia img{background:#F3E5C8;opacity:1;mix-blend-mode:normal}
+.mushaf-frame.night{background:#14100E}
+.mushaf-frame.night img{background:#14100E;opacity:1;mix-blend-mode:normal;
+filter:invert(1) hue-rotate(180deg) brightness(1.02) contrast(1.02)}
+.mushaf-immersive .mushaf-frame.cream{background:#FBF6E9}
+.mushaf-immersive .mushaf-frame.sepia{background:#F3E5C8}
+.mushaf-immersive .mushaf-frame.night{background:#14100E}
+.mushaf-immersive .mushaf-frame.cream img{background:#FBF6E9;filter:none}
+.mushaf-immersive .mushaf-frame.sepia img{background:#F3E5C8}
+.mushaf-immersive .mushaf-frame.night img{background:#14100E;
+filter:invert(1) hue-rotate(180deg) brightness(1.02) contrast(1.02)}
+
+/* ===== Mushaf light paper in dark mode (v8) =====
+   Mahmoud: page background stays LIGHT paper even in dark/night mode
+   (not inverted). Cream paper behind the transparent page PNG, no
+   filter, black text readable; immersive backdrop around page stays
+   dark burgundy. Overrides the v7 night invert block above. */
+.mushaf-frame.night{background:#FBF6E9}
+.mushaf-frame.night img{background:#FBF6E9;filter:none;opacity:1;mix-blend-mode:normal}
+.mushaf-immersive .mushaf-frame.night{background:#FBF6E9}
+.mushaf-immersive .mushaf-frame.night img{background:#FBF6E9;filter:none;opacity:1;mix-blend-mode:normal}

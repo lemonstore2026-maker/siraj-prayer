@@ -27,3 +27,9 @@ Bottom tab bar: **المواقيت | الأذكار | القبلة | رمضان 
 - **Alarm icon**: prominent burgundy/gold alarm-clock SVG button in the header and a gold «المنبه» pill next to the countdown (status dot + aria-pressed reflect on/off); both open an alarm sheet with adhan notification toggle, per-prayer toggles with today's times, reminder-before minutes, and a test-notification button (permission request + notification/toast/chime/vibration). Sheet and المزيد > المنبه controls stay in sync.
 - **إمساكية رمضان** in the رمضان tab: full month table for the selected city (weekday, Hijri + Gregorian dates, الإمساك/الفجر، الشروق، الظهر، العصر، المغرب/الإفطار، العشاء), computed with prayer.js + hijri.js in the city timezone/method; year selector (default next Ramadan, 1448 = 29 days from 8 Feb 2027), today highlighted during Ramadan, print stylesheet (imsakia only), downloadable standalone HTML imsakia, and share (Web Share/clipboard). Hijri dates approximate (moon sighting note in UI).
 - SW cache `siraj-prayer-v6`. Tests: 21/21.
+
+## Mushaf contrast fix (v7)
+- Madinah page PNGs are transparent with black text; the immersive frame was transparent, so the dark burgundy backdrop showed through = black-on-burgundy unreadable. Every theme now paints an explicit page background (cream #FBF6E9 / sepia #F3E5C8 / night #14100E) and night fully inverts the image (`invert(1) hue-rotate(180deg)`) for light text on near-black. SW cache `siraj-prayer-v7`. Tests: 22/22.
+
+## Mushaf light paper in dark mode (v8)
+- Per Mahmoud: Mushaf page background stays LIGHT cream paper (#FBF6E9) even in dark/night mode — not inverted, `filter:none`, black text readable; immersive backdrop around the page stays dark burgundy. SW cache `siraj-prayer-v8`.
