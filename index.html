@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سِراج لمواقيت الصلاة</title>
+<meta name="description" content="سِراج لمواقيت الصلاة — مواقيت دقيقة لأي مدينة في العالم، عدّ تنازلي للأذان، قبلة، وجدول شهري.">
+<meta name="theme-color" content="#7A1E38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-pattern" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">☾</div>
+      <div><h1>سِراج</h1><p>لمواقيت الصلاة</p></div>
+      <button id="settingsBtn" class="icon-btn" aria-label="الإعدادات">⚙</button>
+    </div>
+
+    <div class="search-box">
+      <input id="citySearch" type="search" autocomplete="off"
+        placeholder="ابحث عن مدينتك في أي دولة… مثال: لندن، مكة، نيويورك" aria-label="البحث عن مدينة">
+      <button id="geoBtn" class="geo-btn" title="استخدم موقعي الحالي">📍 موقعي</button>
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <div class="presets" id="presets" aria-label="مدن سريعة"></div>
+
+    <div class="now-card">
+      <p class="city-line"><span id="cityName">الزقازيق</span> <span id="cityMeta" class="muted-light"></span></p>
+      <p class="dates"><span id="hijriDate"></span> · <span id="gregDate"></span></p>
+      <p class="next-label">الصلاة القادمة</p>
+      <p class="next-name" id="nextName">—</p>
+      <p class="next-time" id="nextTime">—</p>
+      <p class="countdown" id="countdown" dir="ltr">--:--:--</p>
+      <p class="muted-light small" id="methodLine"></p>
+    </div>
+    <svg class="sun-arc" viewBox="0 0 320 90" aria-hidden="true">
+      <path d="M10 82 Q160 -30 310 82" fill="none" stroke="#C5A15B" stroke-width="2" stroke-dasharray="5 6" opacity=".7"/>
+      <circle id="sunDot" r="8" fill="#E9B85B" stroke="#FFF3D6" stroke-width="2" cx="160" cy="26"/>
+      <path d="M0 86 Q80 70 160 84 T320 82 V90 H0 Z" fill="#4A1420" opacity=".55"/>
+    </svg>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="times-grid" id="timesGrid" aria-label="مواقيت اليوم"></section>
+  <p class="note" id="polarNote" hidden>تنبيه: في هذه المدينة/الفترة لا تصل الشمس لزاوية الفجر/العشاء، فاستُخدم تقدير «جزء من الليل» المعمول به للعروض العليا.</p>
+
+  <section class="card">
+    <h2>اتجاه القبلة</h2>
+    <div class="qibla-row">
+      <svg viewBox="0 0 160 160" class="compass" aria-label="بوصلة القبلة">
+        <circle cx="80" cy="80" r="74" fill="#F7F3E9" stroke="#C5A15B" stroke-width="2"/>
+        <text x="80" y="24" text-anchor="middle" class="compass-n">شمال</text>
+        <g id="qiblaNeedle">
+          <polygon points="80,18 90,84 80,74 70,84" fill="#7A1E38"/>
+          <circle cx="80" cy="80" r="7" fill="#C5A15B"/>
+        </g>
+        <text x="80" y="146" text-anchor="middle" class="compass-kaaba">🕋</text>
+      </svg>
+      <div>
+        <p class="qibla-deg"><span id="qiblaDeg">—</span>°</p>
+        <p class="muted">من الشمال باتجاه عقارب الساعة</p>
+        <button id="compassBtn" class="btn ghost">فعّل بوصلة الجهاز</button>
+        <p class="muted small" id="compassNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>جدول الشهر</h2>
+      <div><button id="prevMonth" class="btn ghost small-btn">الشهر السابق</button>
+      <button id="nextMonth" class="btn ghost small-btn">الشهر التالي</button></div>
+    </div>
+    <p class="muted" id="monthTitle"></p>
+    <div class="table-scroll"><table id="monthTable"></table></div>
+  </section>
+
+  <footer class="foot">
+    <p>سِراج لمواقيت الصلاة — حساب فلكي داخل جهازك، يعمل دون إنترنت بعد أول تحميل (البحث عن مدينة جديدة يحتاج إنترنت).</p>
+    <p class="muted small">التنبيهات تعمل ما دامت الصفحة مفتوحة. المواقيت تقريبية بدقة دقائق؛ اعتمد أذان مسجدك عند الاختلاف.</p>
+  </footer>
+</main>
+
+<dialog id="settingsDlg">
+  <form method="dialog" class="settings">
+    <h2>الإعدادات</h2>
+    <label>طريقة الحساب
+      <select id="methodSel"><option value="auto">تلقائي حسب الدولة</option></select></label>
+    <label>مذهب العصر
+      <select id="asrSel"><option value="1">الجمهور (شافعي/مالكي/حنبلي)</option><option value="2">حنفي</option></select></label>
+    <label>صيغة الوقت
+      <select id="hourSel"><option value="12">١٢ ساعة</option><option value="24">٢٤ ساعة</option></select></label>
+    <label>تنبيه قبل الأذان
+      <select id="reminderSel"><option value="0">عند الأذان فقط</option><option value="5">قبل ٥ دقائق</option>
+      <option value="10">قبل ١٠ دقائق</option><option value="15">قبل ١٥ دقيقة</option><option value="30">قبل ٣٠ دقيقة</option></select></label>
+    <label class="check"><input type="checkbox" id="notifyChk"> تفعيل تنبيه الأذان (إشعار + نغمة)</label>
+    <button class="btn primary" value="close">تم</button>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
