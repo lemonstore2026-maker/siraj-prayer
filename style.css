@@ -317,3 +317,20 @@ border:2px solid var(--accent);color:var(--accent);font-weight:900;font-size:14p
 clip-path:polygon(50% 0,85% 15%,100% 50%,85% 85%,50% 100%,15% 85%,0 50%,15% 15%);background:var(--panel2)}
 .index-row small{display:block;color:var(--mut);font-weight:700}
 .index-row .pg{margin-inline-start:auto;color:var(--accent);font-weight:900;white-space:nowrap}
+
+/* ===== Contrast fix (v4): countdown burgundy in light theme ===== */
+/* Dark theme (default): pale gold on deep burgundy-bg = 15.9:1, keep. */
+.countdown{color:#FFE9B8}
+/* Light theme: pale gold on ivory was 1.08:1 (unreadable) -> burgundy
+   gradient text (#93314B 6.8:1, #7A1E38 9.2:1, #4A1420 14.9:1 on ivory). */
+[data-theme="light"] .countdown{color:#7A1E38;text-shadow:none}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  [data-theme="light"] .countdown{
+    background:linear-gradient(135deg,#93314B 0%,#7A1E38 55%,#4A1420 100%);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent}
+}
+/* Audit: brand crescent was pale gold on ivory in light theme. */
+[data-theme="light"] .brand-mark{background:var(--grad);color:#FFE9B8;border-color:var(--gold)}
+/* Audit: polar note is pale-yellow bg; inherited light text was unreadable in dark theme. */
+.note{color:#2B1A1E}
