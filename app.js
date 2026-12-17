@@ -1,7 +1,7 @@
 import { METHODS, PRAYERS, prayerTimesYMD, fmtTime, qiblaBearing, methodForCountry,
   tzOffsetHours, cityDateParts, cityInstant } from './prayer.js';
 import { CHAPTERS, chapterById } from './adhkar.js';
-import { upcomingOccasions, nextRamadan, isRamadan, hijriParts } from './hijri.js';
+import { upcomingOccasions, nextRamadan, isRamadan, hijriParts, defaultRamadanYear, imsakiaRows } from './hijri.js';
 import { TOTAL_PAGES, pageImageUrls, clampPage, buildIndex, normalizeAr, SURAH_NAMES, JUZ_START_PAGES } from './mushaf.js';
 
 const $ = id => document.getElementById(id);
@@ -133,7 +133,7 @@ function render(){
   $('suhoorAlarmSub').textContent = `نبهني قبل الفجر بساعة | ${fmtTime(times.fajr - 1, state.hour12)}`;
   document.querySelectorAll('#presets button').forEach(b =>
     b.classList.toggle('active', b.dataset.name === city.name));
-  renderMonth(y,m,d); renderAlarms(times); tick(next);
+  renderMonth(y,m,d); renderAlarms(times); renderImsakia(); refreshAlarmUI(next); tick(next);
   return next;
 }
 function tick(next){
@@ -313,11 +313,86 @@ function renderRamadan(){
   $('suhoorToggle').checked = state.ramadan.suhoor;
   $('eidToggle').checked = state.ramadan.eid;
 }
+
+/* ---------- Imsakia (Ramadan timetable) ---------- */
+let imsakiaYear = defaultRamadanYear();
+function imsakiaData(){
+  return imsakiaRows(imsakiaYear, (y,m,d)=>dayTimes(y,m,d));
+}
+const IMSAKIA_COLS = [['fajr','الإمساك'],['sunrise','الشروق'],['dhuhr','الظهر'],
+  ['asr','العصر'],['maghrib','المغرب / الإفطار'],['isha','العشاء']];
+function renderImsakia(){
+  const sel = $('imsakiaYearSel'); if (!sel) return;
+  if (!sel.options.length){
+    const base = defaultRamadanYear();
+    for (let y = base - 1; y <= base + 2; y++){
+      const o = document.createElement('option');
+      o.value = y; o.textContent = y + ' هـ'; sel.appendChild(o);
+    }
+    sel.value = String(imsakiaYear);
+  }
+  const rows = imsakiaData();
+  const { y:cy, m:cm, d:cd } = cityDateParts(state.city.timezone);
+  const wd = new Intl.DateTimeFormat('ar-EG',{weekday:'long',timeZone:'UTC'});
+  const gd = new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',timeZone:'UTC'});
+  $('imsakiaSub').textContent =
+    `إمساكية رمضان ${imsakiaYear} هـ — ${cityLabel()} · ${METHODS[method()].name}` +
+    (rows.length ? ` · ${rows.length} يومًا` : '');
+  $('imsakiaTable').innerHTML =
+    '<tr><th>اليوم</th><th>التاريخ الهجري</th><th>التاريخ الميلادي</th>' +
+    IMSAKIA_COLS.map(([,n])=>`<th>${n}</th>`).join('') + '</tr>' +
+    rows.map(r=>{
+      const today = r.y===cy && r.m===cm && r.d===cd;
+      return `<tr class="${today?'today':''}"><td>${wd.format(r.date)}</td>` +
+        `<td>${r.hijriDay} رمضان</td><td>${gd.format(r.date)}</td>` +
+        IMSAKIA_COLS.map(([k])=>`<td>${fmtTime(r.times[k], state.hour12)}</td>`).join('') + '</tr>';
+    }).join('');
+}
+$('imsakiaYearSel').onchange = e=>{ imsakiaYear = +e.target.value; renderImsakia(); };
+$('imsakiaPrint').onclick = ()=>window.print();
+$('imsakiaDownload').onclick = ()=>{
+  const rows = imsakiaData();
+  const wd = new Intl.DateTimeFormat('ar-EG',{weekday:'long',timeZone:'UTC'});
+  const gd = new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  const body = rows.map(r=>`<tr><td>${wd.format(r.date)}</td><td>${r.hijriDay} رمضان ${imsakiaYear} هـ</td>` +
+    `<td>${gd.format(r.date)}</td>` +
+    IMSAKIA_COLS.map(([k])=>`<td>${fmtTime(r.times[k], state.hour12)}</td>`).join('') + '</tr>').join('');
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>إمساكية رمضان ${imsakiaYear} هـ — ${cityLabel()}</title>
+<style>body{font-family:Tajawal,system-ui,sans-serif;color:#2B1A1E;margin:24px}
+h1{color:#7A1E38;text-align:center}table{width:100%;border-collapse:collapse}
+th{background:linear-gradient(135deg,#93314B,#7A1E38);color:#fff;padding:10px 6px}
+td{padding:8px 6px;text-align:center;border-bottom:1px solid #EBDCDD}
+tr:nth-child(even) td{background:#FBF0F2}.note{color:#7A6A6E;text-align:center}</style></head><body>
+<h1>🌙 إمساكية رمضان ${imsakiaYear} هـ</h1>
+<p class="note">${cityLabel()} · ${METHODS[method()].name} · سِراج لمواقيت الصلاة</p>
+<table><tr><th>اليوم</th><th>التاريخ الهجري</th><th>التاريخ الميلادي</th>${IMSAKIA_COLS.map(([,n])=>`<th>${n}</th>`).join('')}</tr>${body}</table>
+<p class="note">الإمساك هو وقت الفجر، والإفطار وقت المغرب. التواريخ الهجرية بالحساب الفلكي التقريبي، وقد تختلف بيوم حسب رؤية الهلال.</p>
+</body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type:'text/html' }));
+  a.download = `imsakia-ramadan-${imsakiaYear}-${state.city.name}.html`; a.click();
+  URL.revokeObjectURL(a.href);
+  toast('نُزّلت الإمساكية — افتحها واطبعها أو احفظها PDF');
+};
+$('imsakiaShare').onclick = async ()=>{
+  const rows = imsakiaData(), first = rows[0], last = rows[rows.length-1];
+  const gd = new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  const text = `🌙 إمساكية رمضان ${imsakiaYear} هـ — ${cityLabel()}\n` +
+    (first ? `أول رمضان: ${gd.format(first.date)} · إمساك ${fmtTime(first.times.fajr, state.hour12)} · إفطار ${fmtTime(first.times.maghrib, state.hour12)}\n` : '') +
+    (last ? `آخر يوم: ${gd.format(last.date)} · إفطار ${fmtTime(last.times.maghrib, state.hour12)}\n` : '') +
+    'من تطبيق سِراج لمواقيت الصلاة';
+  try{
+    if (navigator.share) await navigator.share({ title:'إمساكية رمضان — سِراج', text, url:location.href });
+    else { await navigator.clipboard.writeText(text + '\n' + location.href); toast('نُسخت الإمساكية — الصقها وشاركها'); }
+  }catch{}
+};
+
 for (const [id,key] of [['iftarToggle','iftar'],['suhoorToggle','suhoor'],['eidToggle','eid']])
   $(id).onchange = async e=>{
     state.ramadan[key] = e.target.checked; save();
     if (e.target.checked){
-      state.notify = true; $('notifyChk').checked = true; save();
+      state.notify = true; save(); refreshAlarmUI();
       if ('Notification' in window && Notification.permission==='default')
         await Notification.requestPermission();
       toast('المنبه يعمل ما دامت الصفحة مفتوحة');
@@ -371,23 +446,64 @@ function renderOccasions(){
 
 /* Alarms */
 function renderAlarms(times){
-  $('alarmList').innerHTML = PRAYERS.filter(([k])=>k!=='sunrise').map(([key,name])=>`
+  const html = PRAYERS.filter(([k])=>k!=='sunrise').map(([key,name])=>`
     <label class="toggle-row"><span><b>${name}</b>
       <small>${times ? fmtTime(times[key], state.hour12) : ''} — ${state.city.name}</small></span>
       <input type="checkbox" data-alarm="${key}" ${state.alarms[key]?'checked':''}><i></i></label>`).join('');
+  $('alarmList').innerHTML = html;
+  $('alarmSheetList').innerHTML = html;
   document.querySelectorAll('[data-alarm]').forEach(c => c.onchange = ()=>{
     state.alarms[c.dataset.alarm] = c.checked; save();
+    document.querySelectorAll(`[data-alarm="${c.dataset.alarm}"]`)
+      .forEach(x => x.checked = c.checked);
   });
 }
-$('notifyChk').checked = state.notify;
-$('notifyChk').onchange = async e=>{
-  state.notify = e.target.checked; save();
-  if (state.notify && 'Notification' in window && Notification.permission==='default')
+/* Alarm sheet (opened from header icon + countdown pill) */
+function refreshAlarmUI(next){
+  const on = !!state.notify;
+  document.querySelectorAll('[data-alarm-open]').forEach(b=>{
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'منبه الأذان مفعّل — اضغط للضبط' : 'منبه الأذان — اضغط للتفعيل والضبط';
+  });
+  $('sheetNotifyChk').checked = on;
+  $('notifyChk').checked = on;
+  $('sheetReminderSel').value = String(state.reminder);
+  $('reminderSel').value = String(state.reminder);
+  const n = next || currentNext;
+  $('alarmSheetSub').textContent = cityLabel() +
+    (n ? ` · الصلاة القادمة: ${n.name} ${fmtTime(n.hour, state.hour12)}` : '') +
+    (on ? ' · المنبه مفعّل' : ' · المنبه متوقف');
+}
+function openAlarmSheet(){ refreshAlarmUI(); $('alarmSheet').hidden = false; }
+function closeAlarmSheet(){ $('alarmSheet').hidden = true; }
+document.querySelectorAll('[data-alarm-open]').forEach(b => b.onclick = openAlarmSheet);
+$('alarmSheetX').onclick = closeAlarmSheet;
+$('alarmSheet').addEventListener('click', e=>{ if (e.target === $('alarmSheet')) closeAlarmSheet(); });
+document.addEventListener('keydown', e=>{ if (e.key === 'Escape') closeAlarmSheet(); });
+async function setNotify(on){
+  state.notify = on; save(); refreshAlarmUI();
+  if (on && 'Notification' in window && Notification.permission==='default')
     await Notification.requestPermission();
-  if (state.notify) toast('التنبيه يعمل ما دامت الصفحة مفتوحة');
+  if (on) toast('التنبيه يعمل ما دامت الصفحة مفتوحة');
+}
+$('sheetNotifyChk').onchange = e=>setNotify(e.target.checked);
+$('sheetReminderSel').onchange = e=>{ state.reminder=+e.target.value; save(); refreshAlarmUI(); };
+$('alarmTestBtn').onclick = async ()=>{
+  if ('Notification' in window && Notification.permission==='default')
+    await Notification.requestPermission();
+  const body = `تجربة منبه سِراج — ${cityLabel()}`;
+  if ('Notification' in window && Notification.permission==='granted')
+    new Notification('سِراج لمواقيت الصلاة', { body, icon:'icons/icon-192.png' });
+  else if ('Notification' in window && Notification.permission==='denied')
+    toast('الإشعارات محظورة من المتصفح — فعّلها من إعدادات الموقع');
+  toast('🔔 ' + body); chime();
+  if (navigator.vibrate) navigator.vibrate([200,100,200]);
 };
+$('notifyChk').checked = state.notify;
+$('notifyChk').onchange = e=>setNotify(e.target.checked);
 $('reminderSel').value = String(state.reminder);
-$('reminderSel').onchange = e=>{ state.reminder=+e.target.value; save(); };
+$('reminderSel').onchange = e=>{ state.reminder=+e.target.value; save(); refreshAlarmUI(); };
 
 /* Cities: search, presets, favorites, geolocation */
 let debounce, aborter;

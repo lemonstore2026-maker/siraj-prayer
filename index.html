@@ -23,6 +23,7 @@
 <section class="view active" id="view-times"><div class="wrap">
   <div class="brand-row"><div class="brand-mark" aria-hidden="true">☾</div>
     <div><h1>سِراج</h1><p>لمواقيت الصلاة</p></div>
+    <button class="alarm-btn" data-alarm-open aria-label="ضبط منبه الأذان" title="منبه الأذان"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5L3 6M18.5 3.5L21 6"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 1.8M6.5 20.5L5 22.5M17.5 20.5l1.5 2"/></svg><span class="alarm-dot" aria-hidden="true"></span></button>
     <button class="install-btn" data-install hidden>⬇ ثبّت التطبيق</button></div>
   <div class="install-banner" id="installBanner" hidden>
     <span>ثبّت <b>سِراج</b> على شاشتك الرئيسية — يعمل دون إنترنت بعد أول تحميل.</span>
@@ -39,7 +40,10 @@
     <div class="next-text"><p class="next-label">بقي على</p>
       <p class="next-name" id="nextName">—</p></div>
   </div>
-  <p class="countdown" id="countdown" dir="ltr">--:--:--</p>
+  <div class="countdown-row">
+    <p class="countdown" id="countdown" dir="ltr">--:--:--</p>
+    <button class="alarm-pill" data-alarm-open aria-label="ضبط منبه الأذان"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5L3 6M18.5 3.5L21 6"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 1.8M6.5 20.5L5 22.5M17.5 20.5l1.5 2"/></svg><span>المنبه</span><span class="alarm-dot" aria-hidden="true"></span></button>
+  </div>
   <p class="next-at">الأذان <span id="nextTime">—</span> · <span id="methodLine"></span></p>
   <div class="date-divider"><span id="hijriDate"></span></div>
   <p class="greg-date" id="gregDate"></p>
@@ -140,6 +144,19 @@
     <div class="imsak-card"><span>الإمساك (الفجر)</span><b id="imsakTime">—</b></div>
     <div class="imsak-card"><span>الإفطار (المغرب)</span><b id="iftarTime">—</b></div>
   </div>
+  <section class="card imsakia-card" id="imsakiaCard">
+    <div class="card-head"><h2>إمساكية رمضان</h2>
+      <label class="imsakia-year">السنة
+        <select id="imsakiaYearSel" aria-label="سنة رمضان الهجرية"></select></label></div>
+    <p class="muted" id="imsakiaSub"></p>
+    <div class="row-btns imsakia-actions no-print">
+      <button class="btn primary small-btn" id="imsakiaPrint">🖨 طباعة / حفظ PDF</button>
+      <button class="btn ghost small-btn" id="imsakiaDownload">⬇ تنزيل الإمساكية</button>
+      <button class="btn ghost small-btn" id="imsakiaShare">مشاركة</button>
+    </div>
+    <div class="table-scroll"><table id="imsakiaTable"></table></div>
+    <p class="muted small">الإمساك هو وقت الفجر، والإفطار وقت المغرب. التواريخ الهجرية بالحساب الفلكي التقريبي، وقد تختلف بيوم حسب رؤية الهلال — اعتمد إعلان بلدك وأذان مسجدك.</p>
+  </section>
   <h3 class="sec-title">بطاقات رمضانية</h3>
   <div class="ramadan-cards" id="ramadanCards"></div>
   <h3 class="sec-title">تنبيهات رمضان</h3>
@@ -226,6 +243,21 @@
   <button data-tab="ramadan"><svg viewBox="0 0 24 24"><path d="M19 14A8 8 0 1 1 10 5a6.5 6.5 0 0 0 9 9z"/></svg><span>رمضان</span></button>
   <button data-tab="more"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>المزيد</span></button>
 </nav>
+<div class="sheet-backdrop" id="alarmSheet" hidden>
+  <div class="sheet alarm-sheet" role="dialog" aria-modal="true" aria-label="منبه الأذان">
+    <button class="banner-x sheet-x" id="alarmSheetX" aria-label="إغلاق">✕</button>
+    <div class="sheet-icon alarm-sheet-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5L3 6M18.5 3.5L21 6"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 1.8M6.5 20.5L5 22.5M17.5 20.5l1.5 2"/></svg></div>
+    <h3>منبه الأذان</h3>
+    <p class="muted" id="alarmSheetSub"></p>
+    <label class="toggle-row"><span><b>تفعيل تنبيه الأذان</b><small>إشعار + نغمة، ما دامت الصفحة مفتوحة</small></span>
+      <input type="checkbox" id="sheetNotifyChk"><i></i></label>
+    <div class="toggle-list" id="alarmSheetList"></div>
+    <label class="field">تذكير قبل الأذان
+      <select id="sheetReminderSel"><option value="0">عند الأذان فقط</option><option value="5">قبل ٥ دقائق</option>
+      <option value="10">قبل ١٠ دقائق</option><option value="15">قبل ١٥ دقيقة</option><option value="30">قبل ٣٠ دقيقة</option></select></label>
+    <button class="btn primary sheet-cta" id="alarmTestBtn">🔔 تجربة التنبيه الآن</button>
+    <p class="muted small center">المنبه يعمل ما دامت الصفحة مفتوحة في المتصفح.</p>
+  </div></div>
 <div class="sheet-backdrop" id="installSheet" hidden>
   <div class="sheet" role="dialog" aria-label="تثبيت التطبيق">
     <button class="banner-x sheet-x" id="installSheetX" aria-label="إغلاق">✕</button>
