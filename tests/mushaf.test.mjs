@@ -52,5 +52,5 @@ test('mushaf tab + install flow wiring, manifest complete', () => {
   assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'maskable'));
   assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('siraj-prayer-v3') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
+  assert.ok(sw.includes('siraj-prayer-v4') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
 });
