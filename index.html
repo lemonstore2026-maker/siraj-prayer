@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>سِراج لمواقيت الصلاة</title>
-<meta name="description" content="سِراج — مواقيت الصلاة لأي مدينة في العالم، أذكار حصن المسلم، قبلة، رمضان، سبحة ومناسبات.">
+<meta name="description" content="سِراج — مواقيت الصلاة لأي مدينة في العالم، أذكار حصن المسلم، المصحف بالرسم العثماني، قبلة، رمضان، سبحة ومناسبات.">
 <meta name="theme-color" content="#7A1E38">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سِراج">
+<meta name="application-name" content="سِراج لمواقيت الصلاة">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -17,7 +22,12 @@
 <div class="app">
 <section class="view active" id="view-times"><div class="wrap">
   <div class="brand-row"><div class="brand-mark" aria-hidden="true">☾</div>
-    <div><h1>سِراج</h1><p>لمواقيت الصلاة</p></div></div>
+    <div><h1>سِراج</h1><p>لمواقيت الصلاة</p></div>
+    <button class="install-btn" data-install hidden>⬇ ثبّت التطبيق</button></div>
+  <div class="install-banner" id="installBanner" hidden>
+    <span>ثبّت <b>سِراج</b> على شاشتك الرئيسية — يعمل دون إنترنت بعد أول تحميل.</span>
+    <button class="btn primary small-btn" data-install>ثبّت التطبيق</button>
+    <button class="banner-x" id="installBannerX" aria-label="إغلاق">✕</button></div>
   <button class="city-pill" id="cityPill" aria-label="تغيير المدينة">
     <span class="city-pill-ic">⟳</span><span id="cityPillText">الزقازيق، مصر</span></button>
   <div class="next-block">
@@ -55,6 +65,42 @@
   <button class="back-btn" data-back="adhkar">‹ الأذكار</button>
   <h2 class="view-title" id="chapterTitle"></h2>
   <div id="chapterItems"></div>
+</div></section>
+
+<section class="view" id="view-mushaf"><div class="wrap">
+  <h2 class="view-title">المصحف</h2>
+  <p class="muted small mushaf-note">صفحات مصحف المدينة المنورة بالرسم العثماني (٦٠٤ صفحات) — تُحمّل الصفحة عند فتحها وتُحفظ على جهازك للقراءة دون إنترنت.</p>
+  <div class="mushaf-tools">
+    <button class="btn ghost small-btn" id="mushafIndexBtn">الفهرس</button>
+    <button class="btn ghost small-btn" id="mushafContinue">أكمل القراءة</button>
+    <button class="btn ghost small-btn" id="mushafBookmark">🔖 علامة</button>
+    <label class="mushaf-jump">صفحة <input id="mushafJump" type="number" min="1" max="604" inputmode="numeric"></label>
+    <select id="mushafTheme" aria-label="مظهر الصفحة">
+      <option value="cream">ورقي</option><option value="sepia">سيبيا</option><option value="night">ليلي</option>
+    </select>
+  </div>
+  <div class="mushaf-meta" id="mushafMeta"></div>
+  <div class="mushaf-frame" id="mushafFrame">
+    <div class="mushaf-loading" id="mushafLoading">جارٍ تحميل الصفحة…</div>
+    <img id="mushafImg" alt="صفحة من مصحف المدينة بالرسم العثماني" draggable="false">
+    <div class="mushaf-error" id="mushafError" hidden>
+      <p>تعذّر تحميل الصفحة — تحتاج إنترنت أول مرة، ثم تُحفظ على جهازك.</p>
+      <button class="btn primary small-btn" id="mushafRetry">إعادة المحاولة</button></div>
+  </div>
+  <div class="mushaf-nav">
+    <button class="btn ghost" id="mushafPrev">‹ السابقة</button>
+    <span class="mushaf-pageno" id="mushafPageNo"></span>
+    <button class="btn primary" id="mushafNext">التالية ›</button>
+  </div>
+  <p class="muted small center">اسحب يمينًا للصفحة التالية ويسارًا للسابقة، أو استخدم الأسهم.</p>
+  <div class="mushaf-index" id="mushafIndex" hidden>
+    <div class="index-tabs">
+      <button data-idx="surahs" class="active">السور</button>
+      <button data-idx="juzs">الأجزاء</button></div>
+    <div class="search-box plain"><input id="surahSearch" type="search" autocomplete="off"
+      placeholder="ابحث عن سورة…" aria-label="البحث عن سورة"></div>
+    <div class="index-list" id="indexList"></div>
+  </div>
 </div></section>
 
 <section class="view" id="view-qibla"><div class="wrap center">
@@ -171,10 +217,20 @@
 <nav class="tabbar" aria-label="التنقل الرئيسي">
   <button data-tab="times" class="active"><svg viewBox="0 0 24 24"><path d="M12 3v3M5 21h14M7 21v-8a5 5 0 0 1 10 0v8M12 8V5M9 21v-4a3 3 0 0 1 6 0v4"/></svg><span>المواقيت</span></button>
   <button data-tab="adhkar"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.4"/><path d="M12 9v4M7 21c0-4 2-8 5-8s5 4 5 8M4 21h16"/></svg><span>الأذكار</span></button>
+  <button data-tab="mushaf"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14"/></svg><span>المصحف</span></button>
   <button data-tab="qibla"><svg viewBox="0 0 24 24"><path d="M4 10l8-5 8 5v9H4zM4 10l8 4 8-4M12 14v5"/></svg><span>القبلة</span></button>
   <button data-tab="ramadan"><svg viewBox="0 0 24 24"><path d="M19 14A8 8 0 1 1 10 5a6.5 6.5 0 0 0 9 9z"/></svg><span>رمضان</span></button>
   <button data-tab="more"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>المزيد</span></button>
 </nav>
+<div class="sheet-backdrop" id="installSheet" hidden>
+  <div class="sheet" role="dialog" aria-label="تثبيت التطبيق">
+    <button class="banner-x sheet-x" id="installSheetX" aria-label="إغلاق">✕</button>
+    <div class="sheet-icon">☾</div>
+    <h3>ثبّت سِراج على هاتفك</h3>
+    <p class="muted">أيقونة على الشاشة الرئيسية وفتح بملء الشاشة، ويعمل دون إنترنت بعد أول تحميل.</p>
+    <ol class="install-steps" id="installSteps"></ol>
+    <button class="btn primary sheet-cta" id="installNow" hidden>ثبّت الآن</button>
+  </div></div>
 <div id="toast" class="toast" hidden></div>
 <script type="module" src="app.js"></script>
 </body>

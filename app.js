@@ -2,6 +2,7 @@ import { METHODS, PRAYERS, prayerTimesYMD, fmtTime, qiblaBearing, methodForCount
   tzOffsetHours, cityDateParts, cityInstant } from './prayer.js';
 import { CHAPTERS, chapterById } from './adhkar.js';
 import { upcomingOccasions, nextRamadan, isRamadan, hijriParts } from './hijri.js';
+import { TOTAL_PAGES, pageImageUrls, clampPage, buildIndex, normalizeAr, SURAH_NAMES, JUZ_START_PAGES } from './mushaf.js';
 
 const $ = id => document.getElementById(id);
 const PRESETS = [
@@ -48,8 +49,10 @@ const svgIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[nam
 let state = { city: PRESETS[0], method:'auto', asr:1, hour12:true, reminder:0, notify:false,
   theme:'dark', alarms:{ fajr:true, dhuhr:true, asr:true, maghrib:true, isha:true },
   ramadan:{ iftar:false, suhoor:false, eid:false }, favorites:[],
-  tasbih:{ word:'سُبْحَانَ اللَّهِ', count:0, target:33, rounds:0, total:0 } };
+  tasbih:{ word:'سُبْحَانَ اللَّهِ', count:0, target:33, rounds:0, total:0 },
+  mushaf:{ page:1, bookmark:0, theme:'cream' }, installDismissed:false };
 try { Object.assign(state, JSON.parse(localStorage.getItem('siraj-prayer') || '{}')); } catch {}
+state.mushaf = { page:1, bookmark:0, theme:'cream', ...(state.mushaf||{}) };
 const save = () => localStorage.setItem('siraj-prayer', JSON.stringify(state));
 const method = () => state.method === 'auto' ? methodForCountry(state.city.countryCode) : state.method;
 document.documentElement.dataset.theme = state.theme || 'dark';
@@ -321,11 +324,12 @@ for (const [id,key] of [['iftarToggle','iftar'],['suhoorToggle','suhoor'],['eidT
 /* ---------- More ---------- */
 const MORE = [
   ['tasbih','السبحة','beads'],['occasions','المناسبات','calendar'],['alarms','المنبه','bell'],
-  ['cities','المدن','pin'],['settings','الإعدادات','sliders'],
+  ['cities','المدن','pin'],['settings','الإعدادات','sliders'],['install','ثبّت التطبيق','bell'],
 ];
 $('moreList').innerHTML = MORE.map(([v,name,icon],i)=>
   `<button class="more-row ${i%2?'alt':''}" data-view="${v}">${svgIcon(icon)}<span>${name}</span><span class="chev">‹</span></button>`).join('');
-document.querySelectorAll('.more-row').forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll('.more-row').forEach(b => b.onclick = () =>
+  b.dataset.view === 'install' ? openInstallSheet() : show(b.dataset.view));
 
 /* Tasbih */
 const TASBIH_WORDS = ['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','اللَّهُ أَكْبَرُ','أَسْتَغْفِرُ اللَّهَ','لَا إِلَهَ إِلَّا اللَّهُ'];
@@ -478,6 +482,184 @@ $('asrSel').onchange = e=>{ state.asr=+e.target.value; save(); render(); };
 $('hourSel').onchange = e=>{ state.hour12=e.target.value==='12'; save(); render(); };
 $('themeSel').onchange = e=>{ state.theme=e.target.value;
   document.documentElement.dataset.theme = state.theme; save(); };
+
+
+/* ---------- Mushaf (Madinah 604 pages, Uthmani) ---------- */
+let mushafIndex = null, mushafMetaTried = false;
+async function loadMushafMeta(){
+  if (mushafIndex || mushafMetaTried) return;
+  mushafMetaTried = true;
+  try{
+    const cached = localStorage.getItem('siraj-mushaf-meta');
+    if (cached) mushafIndex = buildIndex(JSON.parse(cached));
+    const res = await fetch('https://api.alquran.cloud/v1/meta');
+    const j = await res.json();
+    if (j?.data?.surahs?.references?.length === 114){
+      mushafIndex = buildIndex(j.data);
+      try{ localStorage.setItem('siraj-mushaf-meta', JSON.stringify(j.data)); }catch{}
+    }
+  }catch{}
+  renderMushafMeta(); renderIndex();
+}
+function renderMushafMeta(){
+  const p = state.mushaf.page;
+  const info = mushafIndex ? mushafIndex.pageInfo(p) : null;
+  $('mushafMeta').innerHTML =
+    `<span>${info?.surahs?.length ? 'سورة ' + info.surahs.join(' · ') : 'المصحف'}</span>` +
+    `<span>الجزء ${info?.juz ?? ''}${info?.hizb ? ' · الحزب ' + info.hizb : ''}</span>`;
+  $('mushafPageNo').textContent = `صفحة ${p} / ${TOTAL_PAGES}`;
+  $('mushafJump').value = p;
+  $('mushafBookmark').textContent = state.mushaf.bookmark === p
+    ? '🔖 هذه علامتك' : (state.mushaf.bookmark ? `🔖 علامة: ${state.mushaf.bookmark}` : '🔖 علامة');
+  $('mushafContinue').textContent = `أكمل من صفحة ${p}`;
+}
+function openMushafPage(p){
+  p = clampPage(p); state.mushaf.page = p; save();
+  const img = $('mushafImg'), urls = pageImageUrls(p);
+  $('mushafError').hidden = true; $('mushafLoading').hidden = false;
+  img.style.visibility = 'hidden';
+  let i = 0;
+  img.onload = ()=>{ $('mushafLoading').hidden = true; img.style.visibility = 'visible'; };
+  img.onerror = ()=>{
+    if (++i < urls.length) img.src = urls[i];
+    else { $('mushafLoading').hidden = true; $('mushafError').hidden = false; }
+  };
+  img.src = urls[0];
+  // preload neighbours for smooth turns + offline cache
+  [p-1, p+1].filter(n => n >= 1 && n <= TOTAL_PAGES)
+    .forEach(n => { const im = new Image(); im.src = pageImageUrls(n)[0]; });
+  renderMushafMeta();
+}
+$('mushafNext').onclick = ()=>openMushafPage(state.mushaf.page + 1);
+$('mushafPrev').onclick = ()=>openMushafPage(state.mushaf.page - 1);
+$('mushafRetry').onclick = ()=>openMushafPage(state.mushaf.page);
+$('mushafJump').onchange = e=>openMushafPage(+e.target.value);
+$('mushafContinue').onclick = ()=>openMushafPage(state.mushaf.page);
+$('mushafBookmark').onclick = ()=>{
+  if (state.mushaf.bookmark && state.mushaf.bookmark !== state.mushaf.page)
+    openMushafPage(state.mushaf.bookmark);
+  else { state.mushaf.bookmark = state.mushaf.page; save(); renderMushafMeta();
+    toast('حُفظت علامتك عند صفحة ' + state.mushaf.page); }
+};
+$('mushafBookmark').oncontextmenu = e=>{ e.preventDefault();
+  state.mushaf.bookmark = state.mushaf.page; save(); renderMushafMeta();
+  toast('حُفظت علامتك عند صفحة ' + state.mushaf.page); };
+$('mushafTheme').value = state.mushaf.theme || 'cream';
+$('mushafFrame').className = 'mushaf-frame ' + (state.mushaf.theme || 'cream');
+$('mushafTheme').onchange = e=>{
+  state.mushaf.theme = e.target.value; save();
+  $('mushafFrame').className = 'mushaf-frame ' + state.mushaf.theme;
+};
+let touchX = null;
+$('mushafFrame').addEventListener('touchstart', e=>{ touchX = e.touches[0].clientX; }, { passive:true });
+$('mushafFrame').addEventListener('touchend', e=>{
+  if (touchX == null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (dx > 60) openMushafPage(state.mushaf.page + 1);       // swipe right = next (RTL book)
+  else if (dx < -60) openMushafPage(state.mushaf.page - 1);
+}, { passive:true });
+document.addEventListener('keydown', e=>{
+  if (!$('view-mushaf').classList.contains('active')) return;
+  if (e.key === 'ArrowLeft') openMushafPage(state.mushaf.page + 1);
+  if (e.key === 'ArrowRight') openMushafPage(state.mushaf.page - 1);
+});
+let indexMode = 'surahs';
+$('mushafIndexBtn').onclick = ()=>{
+  const el = $('mushafIndex'); el.hidden = !el.hidden;
+  if (!el.hidden){ loadMushafMeta(); renderIndex(); el.scrollIntoView({ behavior:'smooth' }); }
+};
+document.querySelectorAll('[data-idx]').forEach(b => b.onclick = ()=>{
+  indexMode = b.dataset.idx;
+  document.querySelectorAll('[data-idx]').forEach(x => x.classList.toggle('active', x === b));
+  $('surahSearch').style.display = indexMode === 'surahs' ? '' : 'none';
+  renderIndex();
+});
+$('surahSearch').addEventListener('input', renderIndex);
+function renderIndex(){
+  const box = $('indexList'); if (!box) return;
+  if (indexMode === 'juzs'){
+    const juzs = mushafIndex?.juzs?.length ? mushafIndex.juzs
+      : JUZ_START_PAGES.map((page,i)=>({ number:i+1, page }));
+    box.innerHTML = juzs.map(j=>`
+      <button class="index-row" data-page="${j.page}"><span class="num">${j.number}</span>
+      <span>الجزء ${j.number}${j.surah ? `<small>يبدأ بـ ${j.surah} · آية ${j.ayah}</small>` : ''}</span>
+      <span class="pg">صفحة ${j.page}</span></button>`).join('');
+  } else {
+    const q = normalizeAr($('surahSearch').value);
+    const surahs = mushafIndex?.surahs?.length ? mushafIndex.surahs
+      : SURAH_NAMES.map((name,i)=>({ number:i+1, name, page:0 }));
+    const list = surahs.filter(s => !q || normalizeAr(s.name).includes(q) || String(s.number) === q);
+    box.innerHTML = list.length ? list.map(s=>`
+      <button class="index-row" data-page="${s.page}" ${s.page ? '' : 'disabled'}>
+      <span class="num">${s.number}</span>
+      <span>سورة ${s.name}${s.ayahs ? `<small>${s.revelation} · ${s.ayahs} آية</small>` : ''}</span>
+      <span class="pg">${s.page ? 'صفحة ' + s.page : '…'}</span></button>`).join('')
+      : '<p class="muted center">لا نتائج.</p>';
+  }
+  box.querySelectorAll('[data-page]').forEach(b => b.onclick = ()=>{
+    if (+b.dataset.page) { openMushafPage(+b.dataset.page); $('mushafIndex').hidden = true;
+      window.scrollTo({ top:0, behavior:'smooth' }); }
+  });
+}
+document.querySelector('[data-tab="mushaf"]').addEventListener('click', ()=>{
+  loadMushafMeta();
+  if (!$('mushafImg').src) openMushafPage(state.mushaf.page);
+});
+
+/* ---------- PWA install flow ---------- */
+let deferredPrompt = null;
+const isStandalone = () =>
+  matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function refreshInstallUI(){
+  const showIt = !isStandalone();
+  document.querySelectorAll('[data-install]').forEach(b => b.hidden = !showIt);
+  $('installBanner').hidden = !(showIt && !state.installDismissed);
+  const row = document.querySelector('.more-row[data-view="install"]');
+  if (row) row.style.display = showIt ? '' : 'none';
+}
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault(); deferredPrompt = e; refreshInstallUI();
+});
+window.addEventListener('appinstalled', ()=>{
+  deferredPrompt = null; $('installSheet').hidden = true; refreshInstallUI();
+  toast('تم تثبيت سِراج — تقبل الله');
+});
+async function promptInstall(){
+  if (!deferredPrompt) return false;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null; refreshInstallUI();
+  return outcome === 'accepted';
+}
+function openInstallSheet(){
+  if (isStandalone()){ toast('التطبيق مثبّت بالفعل على جهازك'); return; }
+  const steps = isIOS()
+    ? ['اضغط زر <b>المشاركة</b> ⤴ أسفل الشاشة في سفاري.',
+       'اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.',
+       'اضغط <b>«إضافة»</b> — ستظهر أيقونة سِراج على شاشتك.']
+    : deferredPrompt
+      ? ['اضغط <b>«ثبّت الآن»</b> بالأسفل.', 'أكّد التثبيت في النافذة التي تظهر.']
+      : ['افتح قائمة المتصفح <b>⋮</b> أعلى الشاشة.',
+         'اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.',
+         'أكّد — ستظهر أيقونة سِراج على شاشتك.'];
+  $('installSteps').innerHTML = steps.map(s => `<li>${s}</li>`).join('');
+  $('installNow').hidden = !deferredPrompt;
+  $('installSheet').hidden = false;
+}
+document.querySelectorAll('[data-install]').forEach(b => b.onclick = async ()=>{
+  if (!(await promptInstall())) openInstallSheet();
+});
+$('installNow').onclick = async ()=>{ if (await promptInstall()) $('installSheet').hidden = true; };
+$('installSheetX').onclick = ()=>{ $('installSheet').hidden = true; };
+$('installSheet').addEventListener('click', e=>{
+  if (e.target === $('installSheet')) $('installSheet').hidden = true;
+});
+$('installBannerX').onclick = ()=>{
+  state.installDismissed = true; save(); refreshInstallUI();
+};
+refreshInstallUI();
 
 renderAdhkar(); renderRamadan(); renderTasbih(); renderOccasions(); renderFavorites(); render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -18,3 +18,7 @@ Bottom tab bar: **المواقيت | الأذكار | القبلة | رمضان 
 - **رمضان**: SVG crescent/lantern art, next-Ramadan countdown (Hijri via Intl, `hijri.js`), imsak/iftar for selected city, downloadable SVG greeting cards, iftar/suhoor/Eid alarm toggles wired to notifications.
 - **المزيد**: السبحة (presets, rounds, target 33/100), المناسبات (7 Islamic occasions + days left), المنبه (per-prayer toggles + reminder), المدن (world search + favorites + geolocation), الإعدادات (method/madhab/12-24h/theme).
 - SW cache `siraj-prayer-v2`. Tests: 10/10 (`npm test`).
+
+## Mushaf + install (v3)
+- **المصحف tab** (6 tabs: المواقيت | الأذكار | المصحف | القبلة | رمضان | المزيد): 604-page Madinah Mushaf page images (Uthmani script) from Quran.com CDN (`android.quran.com/data/width_1260/pageNNN.png`, verified live pages 1/2/300/604 on 2026-12-17) with jsDelivr Madani mirror fallback; surah index (114, search, Makki/Madani, ayah count) + juz index (30) from api.alquran.cloud meta (cached), page jump, swipe/buttons/keyboard, bookmark + continue reading, cream/sepia/night page themes, SW runtime cache-first for pages/meta (offline after first load).
+- **Install flow**: `beforeinstallprompt` capture, «ثبّت التطبيق» button in header + المزيد + dismissible first-visit banner, iOS Safari sheet (مشاركة ← إضافة إلى الشاشة الرئيسية), Android fallback steps, standalone detection hides install UI; manifest complete (short_name سِراج, maskable 192/512, burgundy theme/background), apple meta tags. SW cache `siraj-prayer-v3`. Tests: 14/14.

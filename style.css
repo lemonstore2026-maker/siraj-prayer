@@ -253,3 +253,67 @@ font:inherit;background:var(--panel);color:var(--txt)}
 .search-results button:hover{background:var(--panel2)}
 .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .foot{color:var(--mut)}
+
+/* ===== Mushaf + install (v3) ===== */
+.tabbar button{font-size:11.5px;gap:2px;padding:3px 0;min-width:0}
+.tabbar svg{width:23px;height:23px}
+.tabbar span{white-space:nowrap}
+.install-btn{margin-inline-start:auto;border:0;cursor:pointer;font:inherit;font-weight:900;
+background:linear-gradient(135deg,#E9B85B,#C5A15B);color:#4A1420;border-radius:999px;
+padding:10px 18px;box-shadow:0 8px 20px rgba(197,161,91,.35);white-space:nowrap}
+.install-banner{display:flex;align-items:center;gap:10px;background:var(--panel2);
+border:1.5px solid var(--gold);border-radius:18px;padding:12px 16px;margin-bottom:16px;
+font-weight:700;animation:rise .5s ease both}
+.install-banner span{flex:1}
+.banner-x{border:0;background:none;color:var(--mut);font-size:17px;cursor:pointer;padding:4px}
+.sheet-backdrop{position:fixed;inset:0;z-index:80;background:rgba(20,5,10,.62);
+backdrop-filter:blur(4px);display:grid;place-items:end center}
+.sheet-backdrop[hidden]{display:none}
+.sheet{position:relative;background:var(--bg2);color:var(--txt);width:min(520px,100%);
+border-radius:28px 28px 0 0;padding:30px 26px calc(26px + env(safe-area-inset-bottom));
+text-align:center;animation:rise .4s ease both;border-top:2px solid var(--gold)}
+.sheet-x{position:absolute;top:14px;inset-inline-end:16px}
+.sheet-icon{width:74px;height:74px;margin:0 auto 10px;border-radius:22px;display:grid;
+place-items:center;font-size:40px;color:var(--gold-l);background:var(--grad);
+border:1.5px solid var(--gold)}
+.sheet h3{font-family:Cairo;font-size:25px;margin:4px 0}
+.install-steps{text-align:right;line-height:2.1;font-weight:700;padding-inline-start:24px;margin:14px 0}
+.sheet-cta{width:100%;padding:15px;font-size:18px}
+.mushaf-note{margin:-8px 0 14px;line-height:1.8}
+.mushaf-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.mushaf-jump{font-weight:800;color:var(--mut);display:flex;align-items:center;gap:6px}
+.mushaf-jump input{width:74px;padding:9px;border-radius:11px;border:1px solid var(--line);
+background:var(--panel);color:var(--txt);font:inherit;font-weight:800;text-align:center}
+#mushafTheme{padding:10px;border-radius:11px;border:1px solid var(--line);
+background:var(--panel);color:var(--txt);font:inherit;font-weight:800}
+.mushaf-meta{display:flex;justify-content:space-between;gap:8px;font-weight:900;
+color:var(--accent);margin-bottom:8px;font-family:Cairo}
+.mushaf-frame{position:relative;background:#FBF6E9;border-radius:14px;overflow:hidden;
+border:3px double var(--gold);box-shadow:0 18px 44px rgba(0,0,0,.4);min-height:420px;
+display:grid;place-items:center;touch-action:pan-y}
+.mushaf-frame img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none}
+.mushaf-frame.sepia img{filter:sepia(.45) saturate(.85) brightness(.98)}
+.mushaf-frame.sepia{background:#F3E5C8}
+.mushaf-frame.night{background:#14100E}
+.mushaf-frame.night img{filter:invert(.92) hue-rotate(180deg) brightness(.92)}
+.mushaf-loading{position:absolute;color:#7A1E38;font-weight:900;font-family:Cairo;padding:20px}
+.mushaf-error{position:absolute;inset:auto 16px 16px;background:rgba(74,20,32,.94);color:#fff;
+border-radius:16px;padding:16px;text-align:center;font-weight:700}
+.mushaf-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.mushaf-nav .btn{flex:1;padding:14px;font-size:17px}
+.mushaf-pageno{font-family:Cairo;font-weight:900;font-size:19px;white-space:nowrap}
+.mushaf-index{margin-top:18px;background:var(--panel);border:1px solid var(--line);
+border-radius:20px;padding:16px}
+.index-tabs{display:flex;gap:8px;margin-bottom:6px}
+.index-tabs button{flex:1;border:1px solid var(--line);background:var(--panel2);
+color:var(--txt);border-radius:999px;padding:11px;font:inherit;font-weight:900;cursor:pointer}
+.index-tabs button.active{background:linear-gradient(135deg,var(--light-burg),var(--burg));color:#fff;border-color:transparent}
+.index-list{display:flex;flex-direction:column;max-height:430px;overflow-y:auto;margin-top:8px}
+.index-row{display:flex;align-items:center;gap:12px;width:100%;border:0;cursor:pointer;
+background:none;color:var(--txt);font:inherit;font-weight:700;text-align:right;
+padding:13px 8px;border-bottom:1px solid var(--line)}
+.index-row .num{width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;
+border:2px solid var(--accent);color:var(--accent);font-weight:900;font-size:14px;
+clip-path:polygon(50% 0,85% 15%,100% 50%,85% 85%,50% 100%,15% 85%,0 50%,15% 15%);background:var(--panel2)}
+.index-row small{display:block;color:var(--mut);font-weight:700}
+.index-row .pg{margin-inline-start:auto;color:var(--accent);font-weight:900;white-space:nowrap}
