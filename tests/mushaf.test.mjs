@@ -52,5 +52,17 @@ test('mushaf tab + install flow wiring, manifest complete', () => {
   assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'maskable'));
   assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('siraj-prayer-v4') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
+  assert.ok(sw.includes('siraj-prayer-v5') && sw.includes('mushaf.js') && sw.includes('android.quran.com'));
+});
+
+test('mushaf immersive full-screen reader wiring', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const s of ['mushafImmersive','mushafTopBar','mushafBottomBar','mushafExit','mushafFullscreen','mushafHint'])
+    assert.ok(html.includes(s), s);
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  for (const s of ['100dvh','body.mushaf-immersive-on .tabbar','tools-visible','max-height:100dvh'])
+    assert.ok(css.includes(s), s);
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  for (const s of ['enterMushaf','toggleMushafTools','requestFullscreen','pointerup','lastNonMushaf'])
+    assert.ok(app.includes(s), s);
 });
