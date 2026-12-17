@@ -45,5 +45,5 @@ test('tabbed UI wiring present, no Bilal branding', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("from './adhkar.js'") && app.includes("from './hijri.js'"));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('siraj-prayer-v2') && sw.includes('adhkar.js'));
+  assert.ok(sw.includes('siraj-prayer-v3') && sw.includes('adhkar.js'));
 });
